@@ -292,6 +292,7 @@ impl BillingDomain {
 
     /// Get the fee schedule for a group.
     /// When the group is on a custom volume-tiered plan, the response also includes volumePricing: tiers, the current period's dates, count and minimum, ramp, and current rate (rates in microdollars per segment).
+    /// aiAgentPerMinute is the rate for an AI voice agent's time on a call, in microdollars per minute prorated per second, charged on top of the call's own rate.
     ///
     /// **GET** `/billing/fees/:groupId`
     pub async fn get_fees(

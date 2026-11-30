@@ -73,6 +73,10 @@ Set `idempotency_key` on `RequestOptions` to make a create, update or delete saf
 `Idempotency-Key` header, and a retry with the same key and request replays the first response instead of running it
 again. Keys are scoped to the authenticated user and kept for 24 hours.
 
+## Error Handling
+
+HTTP errors are returned as `Ok(SignalHouseResponse)` with `success == false`, not as Rust errors. Non-2xx responses carry `details` (an `Option<serde_json::Value>`) when the API returns one. Connector tokens get 429 `CONNECTOR_CAP_EXCEEDED` (`details["code"]`, with `cap`, `limit` and `retryAfterSeconds`) or 503 `CONNECTOR_CAP_UNAVAILABLE` (with `retryAfterSeconds`). Wait `details["retryAfterSeconds"]` before retrying.
+
 ## Domains
 
 | Domain | Description |

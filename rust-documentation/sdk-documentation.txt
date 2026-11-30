@@ -1405,6 +1405,11 @@ WEBHOOKS  (client.webhooks)
   Error response:
     SignalHouseResponse { success: false, error: Some("Error message"), status: 400 }
 
+  Non-2xx responses carry details (Option<Value>) when the API returns one.
+  Connector tokens get 429 CONNECTOR_CAP_EXCEEDED (details["code"], with cap,
+  limit and retryAfterSeconds) or 503 CONNECTOR_CAP_UNAVAILABLE (with
+  retryAfterSeconds). Wait details["retryAfterSeconds"] before retrying.
+
   Error types summary:
 
     Source                    Behavior                             How to Handle

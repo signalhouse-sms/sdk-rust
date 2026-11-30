@@ -167,6 +167,7 @@ impl HttpClient {
                 success: true,
                 data: Some(response.bytes().await?.to_vec()),
                 error: None,
+                details: None,
                 status,
             });
         }
@@ -175,6 +176,7 @@ impl HttpClient {
             success: false,
             data: None,
             error: error.error,
+            details: error.details,
             status,
         })
     }
@@ -208,20 +210,24 @@ impl HttpClient {
                 success: true,
                 data,
                 error: None,
+                details: None,
                 status,
             })
         } else {
             // Try to extract a `message` field from the JSON body; fall back
-            // to the raw text.
-            let message = serde_json::from_str::<Value>(&text)
-                .ok()
+            // to the raw text. A `details` key is passed through untouched.
+            let body = serde_json::from_str::<Value>(&text).ok();
+            let message = body
+                .as_ref()
                 .and_then(|v| v.get("message").and_then(|m| m.as_str().map(String::from)))
                 .unwrap_or(text);
+            let details = body.as_ref().and_then(|v| v.get("details").cloned());
 
             Ok(SignalHouseResponse {
                 success: false,
                 data: None,
                 error: Some(message),
+                details,
                 status,
             })
         }
