@@ -165,6 +165,10 @@ impl BrandsDomain {
     /// Create a new brand.
     ///
     /// **POST** `/brand`
+    ///
+    /// `brand_data` may carry an optional `complianceScanId` (at most 64 characters): the website compliance
+    /// scan run before submitting. It is stored for Signal House registration analytics and never sent to a
+    /// registrar or carrier.
     pub async fn create_brand(
         &self,
         brand_data: &Value,
@@ -208,6 +212,10 @@ impl BrandsDomain {
     /// changed after it's submitted: companyName, street, city, state, postalCode, country, firstName, lastName and
     /// tollFree's businessRegistrationType, taxId, countryCode, taxIdIssuingCountry, businessStructure, industry,
     /// contactEmail, contactJobTitle and contactJobLevel.
+    ///
+    /// `brand_data` may carry an optional `complianceScanId` (at most 64 characters): the website compliance
+    /// scan run before submitting. It is stored for Signal House registration analytics and never sent to a
+    /// registrar or carrier.
     pub async fn create_toll_free_brand(
         &self,
         brand_data: &Value,
@@ -251,6 +259,10 @@ impl BrandsDomain {
     ///
     /// The route forces `SHORT_CODE`; the response is a synchronous 201-created record in
     /// `PENDING_APPROVAL` with an `SCB…`-prefixed brand ID.
+    ///
+    /// `brand_data` may carry an optional `complianceScanId` (at most 64 characters): the website compliance
+    /// scan run before submitting. It is stored for Signal House registration analytics and never sent to a
+    /// registrar or carrier.
     pub async fn create_short_code_brand(
         &self,
         brand_data: &Value,

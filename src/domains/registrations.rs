@@ -383,6 +383,10 @@ impl RegistrationsDomain {
     /// from `companyName`; quantity is always 1 and `data.phoneNumbers` carries the granted sender
     /// (e.g. `["ACME"]`) once APPROVED. Set `RequestOptions.idempotency_key` to
     /// make a retry safe.
+    ///
+    /// `registration_data` may also carry an optional top-level `complianceScanId` (at most 64
+    /// characters): the website compliance scan run before submitting. It is stored for Signal House
+    /// registration analytics and never sent to a provider.
     pub async fn create_registration(
         &self,
         registration_data: &Value,

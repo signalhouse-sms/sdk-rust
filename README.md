@@ -2,7 +2,7 @@
 
 Official Rust client library for the [SignalHouse](https://signalhouse.io) SMS/MMS messaging platform.
 
-Full API reference and guides: https://app2.signalhouse.io/docs
+Full API reference and guides: https://docs.signalhouse.io
 
 ## Installation
 
@@ -108,7 +108,7 @@ Cargo feature. These include:
 - `campaigns.approve_campaign` / `campaigns.reject_campaign`
 - `groups.get_groups` / `groups.create_group` / `groups.delete_group`
 - `subscriptions.get_templates` / `subscriptions.create_template` / `subscriptions.update_template` / `subscriptions.delete_template` / `subscriptions.create_custom_subscription`
-- `users.get_users_admin` / `users.create_internal_user`
+- `users.get_users_admin` / `users.get_users_admin_with_filters` / `users.get_user_filter_options` / `users.create_internal_user`
 
 ## License
 

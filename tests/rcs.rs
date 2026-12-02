@@ -1,7 +1,7 @@
 //! Request-contract coverage for RCS agents and the registration draft methods.
 //! Run from sdks/rust: `cargo test` and `cargo test --features admin`.
 use serde_json::{json, Value};
-use signalhouse_sms::domains::messages::GetMessagesParams;
+use signalhouse_sms::domains::messages::{GetDncRecordsParams, GetMessagesParams};
 use signalhouse_sms::domains::rcs::{
     CreateRcsAgentParams, EstimateRcsMessageParams, ListRcsAgentsParams, ListRcsMessagesParams,
     SendRcsMessageParams, SimulateRcsInboundParams, UpdateRcsAgentParams,
@@ -628,6 +628,32 @@ async fn get_messages_forwards_the_rcs_filters() {
         "GET /message?groupId=G1&startDate=2026-11-01&endDate=2026-11-02&templateId=T1\
          &templateVersion=3&bulkId=B1&fallbackReason=TTL_EXPIRED&billingClass=RICH\
          &deliveredChannel=sms&isTest=false"
+    );
+}
+
+#[tokio::test]
+async fn with_total_methods_send_include_total() {
+    let wire = capture!(client => client.messages.get_messages_with_total(
+        GetMessagesParams {
+            group_id: Some("G1"),
+            ..Default::default()
+        },
+        None,
+    ));
+    assert_eq!(
+        request_line(&wire),
+        "GET /message?groupId=G1&includeTotal=true"
+    );
+    let wire = capture!(client => client.messages.get_dnc_records_with_total(
+        GetDncRecordsParams {
+            group_id: Some("G1"),
+            ..Default::default()
+        },
+        None,
+    ));
+    assert_eq!(
+        request_line(&wire),
+        "GET /message/dnc?groupId=G1&includeTotal=true"
     );
 }
 

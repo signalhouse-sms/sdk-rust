@@ -593,6 +593,14 @@ MESSAGES  (client.messages)
       options) -> Result<SignalHouseResponse>
     List messages with extensive filters. template_id through is_test are RCS
     filters.
+    get_messages_with_total and get_dnc_records_with_total take the same params as get_messages and
+    get_dnc_records and send includeTotal=true; the params structs are unchanged. The response is
+    { data, total, page, limit, totalPages, totalExact, partial, countError } instead of the array.
+    On get_messages_with_total, total is the number of messages the filters match, counted on the analytics mirror, which can trail the list by seconds, so totalExact is false, except with id, where it is true (total 1, or 0 when no message matches); it is null with
+    countError "FILTER_NOT_COUNTABLE" when sender_phone_number or recipient_phone_number is set, or "COUNT_UNAVAILABLE"
+    when the count could not run, and partial is true when start_date is before
+    2026-01-12, the first day the count covers. On get_dnc_records_with_total, total is the number of records (counted in a separate read, so totalExact is false; keep paging while a page is full)
+    the filters match, or null with countError "COUNT_UNAVAILABLE" when the count could not run.
 
   get_message(id, options) -> Result<SignalHouseResponse>
     GET /message/:id. Get one message of any type. An unknown ID is a 404. Required: id
@@ -990,7 +998,7 @@ RCS AGENTS  (client.rcs.agents)
   brand and campaign supply the company identity and consent text for the
   carrier launch. One brand or campaign can serve many agents. An agent is a
   registration (type RCS_AGENT, agentId = registrationId "RCSA" + 10
-  characters). 404 while RCS is disabled for the environment; 400 while the
+  characters). 404 while RCS is disabled for the environment; 400 on a write and 404 on a read while the
   group's rcsEnabled flag is off. To use a new brand and campaign, create the
   brand (brands.create_brand), wait until it is VERIFIED, create the campaign
   (campaigns.create_campaign), then link them. agent, consent and
@@ -1001,8 +1009,8 @@ RCS AGENTS  (client.rcs.agents)
   The agent: { agentId, groupId, subgroupId, status, registrationStatus,
   stage, brandId, brandRef, campaignId, campaignRef, links, agent, consent,
   useCase, billingCategory, defaultFallback, excludedCarriers, testers,
-  contact, testerInvites, carriers, carrierUpdate, autofill, launchable, review, redlineDiff, submittedAt,
-  approvedAt, history, createdAt, updatedAt }. launchable is true
+  contact, testerInvites, carriers, launchRequestFeedback, carrierUpdate, autofill, launchable, review, redlineDiff, submittedAt,
+  approvedAt, history, createdAt, updatedAt }. launchRequestFeedback lists what the carrier partner's reviewers asked you to change on the launch request, as [{ field, code, reason, recommendedAction }]; it is empty unless a request was sent back, rejected or expired. launchable is true
   when the launch request would be accepted now. brandRef and
   campaignRef are the linked records' _ids; brandId and campaignId are their
   current public ids (brandId is null until TCR assigns one). links = {
@@ -1083,7 +1091,7 @@ RCS AGENTS  (client.rcs.agents)
     OPT_IN_MSG_HELP_INSTR_MISSING, OPT_IN_MSG_RATE_DISCL_MISSING,
     REG_BRAND_IN_OPT_IN_CONF_MESSAGE_MISSING, HELP_BRAND_NAME_MISSING,
     HELP_SUPP_CONTACT_MISSING, OPT_OUT_BRAND_NAME_MISSING,
-    OPT_OUT_NO_CESSATION_CONF, SAMPLE_MSG_BRAND_NAME_MISSING,
+    OPT_OUT_NO_CESSATION_CONF,
     SAMPLE_RATE_DISCL_MISSING, SAMPLE_HAS_PUBLIC_URL_SHORTENER. The brand-name
     rules look for the brand's display name. 403 GROUP_UNVERIFIED and
     GROUP_REJECTED as on submit.
@@ -1245,9 +1253,21 @@ RCS MESSAGES  (client.rcs.messages)
 
 USERS  (client.users)
 --------------------------------------------------------------------------------
-  get_users(GetUsersParams { id, group_id, user_type },
-      options) -> Result<SignalHouseResponse>
+  get_users(id, group_id, user_type, options) -> Result<SignalHouseResponse>
     List users with filters.
+
+  get_users_with_filters(id, group_id, user_type, group_ids, subgroup_ids,
+      status, options) -> Result<SignalHouseResponse>
+    As get_users, plus the staff-only list filters (&[&str], one query key per
+    value; apply without id or group_id).
+
+  get_users_admin_with_filters(email, user_type, group_ids, subgroup_ids,
+      status, options) -> Result<SignalHouseResponse>
+    List users across all groups with list filters (admin feature).
+
+  get_user_filter_options(search, limit, options) -> Result<SignalHouseResponse>
+    Group and subgroup options for the admin users list filters (admin feature;
+    search 3-100 characters, limit 1-100, default 25).
 
   create_user(data, options) -> Result<SignalHouseResponse>
     Create a new user.
@@ -1399,11 +1419,23 @@ WEBHOOKS  (client.webhooks)
   as Rust errors -- they are returned as SignalHouseResponse values with
   success == false.
 
-  Success response:
-    SignalHouseResponse { success: true, data: Some(Value), status: 200 }
+  Success response: success == true, data == Some(Value), status == 200
 
-  Error response:
-    SignalHouseResponse { success: false, error: Some("Error message"), status: 400 }
+  Error response: success == false, error == Some("Error message"), status == 400
+
+  To build a response yourself (for example in a test fake), use the
+  constructors and with_* builders:
+    SignalHouseResponse::success(200).with_data(json!({ "id": "B1" }))
+    SignalHouseResponse::failure(400, "Error message").with_details(details)
+    SignalHouseResponse::new(success, status)
+  SignalHouseFileResponse has the same constructors; its with_data takes the
+  file bytes (Vec<u8>).
+
+  Deprecated usage: building SignalHouseResponse or SignalHouseFileResponse
+  with a struct literal (SignalHouseResponse { success: true, ... }) still
+  compiles but is deprecated. It stops compiling in the next major release,
+  when both types become #[non_exhaustive]. Reading the fields and matching
+  with `..` are not affected.
 
   Non-2xx responses carry details (Option<Value>) when the API returns one.
   Connector tokens get 429 CONNECTOR_CAP_EXCEEDED (details["code"], with cap,
@@ -1609,7 +1641,9 @@ etaDays}. Amounts are integer microdollars; setupAmount/monthlyAmount are per
 sender and the totals cover the quantity. groupId is optional and staff-only.
 
 Submit on POST /registration (201) with region, type, subgroupId,
-capabilities (one of the type's bundles) and data. Set RequestOptions.idempotency_key to make a
+capabilities (one of the type's bundles), data and an optional complianceScanId: the website
+compliance scan run before submitting, stored for Signal House analytics and never sent to a
+provider. Brand and campaign creates take the same optional complianceScanId. Set RequestOptions.idempotency_key to make a
 retry safe (see IDEMPOTENT REQUESTS). Worked example, UK Virtual Long Code: type "VIRTUAL_LONG_CODE",
 capabilities ["SMS"] or ["SMS","VOICE"], data {quantity (1-100), useCases (1-10
 strings), voice?}. The voice dossier is required exactly when capabilities

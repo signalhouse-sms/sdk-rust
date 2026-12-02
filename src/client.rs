@@ -163,22 +163,14 @@ impl HttpClient {
         let response = builder.send().await?;
         let status = response.status().as_u16();
         if response.status().is_success() {
-            return Ok(SignalHouseFileResponse {
-                success: true,
-                data: Some(response.bytes().await?.to_vec()),
-                error: None,
-                details: None,
-                status,
-            });
+            return Ok(SignalHouseFileResponse::success(status)
+                .with_data(response.bytes().await?.to_vec()));
         }
         let error = Self::parse_response(response).await?;
-        Ok(SignalHouseFileResponse {
-            success: false,
-            data: None,
-            error: error.error,
-            details: error.details,
-            status,
-        })
+        // `error.error` is copied as is (an Option), so this matches the parsed response exactly.
+        let mut file = SignalHouseFileResponse::new(false, status).with_details(error.details);
+        file.error = error.error;
+        Ok(file)
     }
 
     /// Validate that every named field has a non-empty value. Returns
@@ -206,13 +198,7 @@ impl HttpClient {
 
         if success {
             let data: Option<Value> = serde_json::from_str(&text).ok();
-            Ok(SignalHouseResponse {
-                success: true,
-                data,
-                error: None,
-                details: None,
-                status,
-            })
+            Ok(SignalHouseResponse::success(status).with_data(data))
         } else {
             // Try to extract a `message` field from the JSON body; fall back
             // to the raw text. A `details` key is passed through untouched.
@@ -223,13 +209,7 @@ impl HttpClient {
                 .unwrap_or(text);
             let details = body.as_ref().and_then(|v| v.get("details").cloned());
 
-            Ok(SignalHouseResponse {
-                success: false,
-                data: None,
-                error: Some(message),
-                details,
-                status,
-            })
+            Ok(SignalHouseResponse::failure(status, message).with_details(details))
         }
     }
 }

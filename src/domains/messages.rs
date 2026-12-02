@@ -411,6 +411,29 @@ impl MessagesDomain {
         params: GetMessagesParams<'_>,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_messages(params, None, options).await
+    }
+
+    /// [`MessagesDomain::get_messages`] with `includeTotal=true`: the response is `{ data, total, page, limit,
+    /// totalPages, totalExact, partial, countError }` instead of the array. `total` is the number of messages the filters match, counted on the analytics mirror, which can trail the list by seconds, so `totalExact` is `false`, except with `id`, where it is `true` (total 1, or 0 when no message matches); it is `null` with `countError` "FILTER_NOT_COUNTABLE" when `sender_phone_number` or
+    /// `recipient_phone_number` is set, or "COUNT_UNAVAILABLE" when the count could not run, and `partial` is `true`
+    /// when `start_date` is before 2026-01-12, the first day the count covers.
+    ///
+    /// **GET** `/message?...&includeTotal=true`
+    pub async fn get_messages_with_total(
+        &self,
+        params: GetMessagesParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_messages(params, Some(true), options).await
+    }
+
+    async fn fetch_messages(
+        &self,
+        params: GetMessagesParams<'_>,
+        include_total: Option<bool>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         let qs = HttpClient::get_query_string(&[
             ("id", params.id.map(String::from)),
             ("campaignId", params.campaign_id.map(String::from)),
@@ -456,6 +479,7 @@ impl MessagesDomain {
                 params.delivered_channel.map(String::from),
             ),
             ("isTest", params.is_test.map(|flag| flag.to_string())),
+            ("includeTotal", include_total.map(|flag| flag.to_string())),
         ]);
         self.http
             .request_json(&format!("/message{}", qs), Method::GET, None, options)
@@ -758,6 +782,28 @@ impl MessagesDomain {
         params: GetDncRecordsParams<'_>,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_dnc_records(params, None, options).await
+    }
+
+    /// [`MessagesDomain::get_dnc_records`] with `includeTotal=true`: the response is `{ data, total, page, limit,
+    /// totalPages, totalExact, partial, countError }` instead of the array. `total` is the number of records (counted in a separate read, so totalExact is false; keep paging while a page is full)
+    /// the filters match, or `null` with `countError` "COUNT_UNAVAILABLE" when the count could not run.
+    ///
+    /// **GET** `/message/dnc?...&includeTotal=true`
+    pub async fn get_dnc_records_with_total(
+        &self,
+        params: GetDncRecordsParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_dnc_records(params, Some(true), options).await
+    }
+
+    async fn fetch_dnc_records(
+        &self,
+        params: GetDncRecordsParams<'_>,
+        include_total: Option<bool>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         let qs = HttpClient::get_query_string(&[
             ("groupId", params.group_id.map(String::from)),
             ("subgroupId", params.subgroup_id.map(String::from)),
@@ -776,6 +822,7 @@ impl MessagesDomain {
             ("region", params.region.map(String::from)),
             ("regionScopes", params.region_scopes.map(String::from)),
             ("dateBounds", params.date_bounds.map(String::from)),
+            ("includeTotal", include_total.map(|flag| flag.to_string())),
         ]);
         self.http
             .request_json(&format!("/message/dnc{}", qs), Method::GET, None, options)

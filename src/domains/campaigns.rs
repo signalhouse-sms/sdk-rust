@@ -207,6 +207,10 @@ impl CampaignsDomain {
     ///
     /// Optional `campaign_data["sampleMediaIds"]` (10DLC only): up to 5 `mediaId` strings from
     /// `upload_sample_media`, attached to the TCR campaign as sample MMS media for carrier review.
+    ///
+    /// `campaign_data` may carry an optional `complianceScanId` (at most 64 characters): the website compliance
+    /// scan run before submitting. It is stored for Signal House registration analytics and never sent to a
+    /// registrar or carrier.
     pub async fn create_campaign(
         &self,
         campaign_data: &Value,
@@ -229,6 +233,10 @@ impl CampaignsDomain {
     /// privacyPolicyLink is required when the brand's tollFree.requiresPrivacyPolicy is true and neither the brand
     /// nor the referenced Toll-Free landing page (tollFree.landingId) supplies one; termsAndConditionsLink likewise for
     /// tollFree.requiresTermsAndConditions. Precedence: campaign, brand, landing page.
+    ///
+    /// `campaign_data` may carry an optional `complianceScanId` (at most 64 characters): the website compliance
+    /// scan run before submitting. It is stored for Signal House registration analytics and never sent to a
+    /// registrar or carrier.
     pub async fn create_toll_free_campaign(
         &self,
         campaign_data: &Value,
@@ -259,6 +267,10 @@ impl CampaignsDomain {
     ///   (useCases, optInMethods, optInMethodDescriptions, messageFrequency, pricingTier,
     ///   adultContent, doubleOptInMessage, programSummary, optInConfirmationMessage, screenshotUrl,
     ///   optInUrl).
+    ///
+    /// `campaign_data` may carry an optional `complianceScanId` (at most 64 characters): the website compliance
+    /// scan run before submitting. It is stored for Signal House registration analytics and never sent to a
+    /// registrar or carrier.
     pub async fn create_short_code_campaign(
         &self,
         campaign_data: &Value,

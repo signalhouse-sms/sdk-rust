@@ -18,8 +18,9 @@ impl AuthDomain {
         Self { http }
     }
 
-    /// Login with email and password. Returns `{ token }`, or `{ mfaRequired: true, challengeId, ... }`
-    /// when the account has 2FA on, or `{ token, twoFactorSetupRequired: true }` (a setup-only session)
+    /// Login with email and password. The response's `data` is `{ token, role }` (read the role from
+    /// `data["role"]`; it is the signed-in user's role, for feature-gating), or `{ mfaRequired: true, challengeId, ... }` when the account has 2FA on, or
+    /// `{ token, role, twoFactorSetupRequired: true }` (a setup-only session)
     /// when the user's group requires 2FA and they haven't turned it on.
     ///
     /// **POST** `/auth`
@@ -447,7 +448,8 @@ impl AuthDomain {
     /// Login with email and password, passing a trusted-device token from an earlier
     /// `verify_two_factor_challenge` so 2FA is skipped while it's valid.
     ///
-    /// The response holds a `token`, or `mfaRequired` + `challengeId` when the account has 2FA on.
+    /// The response's `data` holds a `token` and the signed-in user's `role`, or `mfaRequired` + `challengeId`
+    /// when the account has 2FA on.
     ///
     /// **POST** `/auth`
     pub async fn login_with_device_token(
