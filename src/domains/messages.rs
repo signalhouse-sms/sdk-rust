@@ -919,6 +919,12 @@ impl MessagesDomain {
     ///
     /// **POST** `/message/sms`
     ///
+    /// Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a
+    /// request whose recipients are all test numbers returns
+    /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
+    /// Mixing test numbers with any other recipient is rejected with 400 and
+    /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    ///
     /// `recipient_phone_numbers` may be a JSON string or a JSON array of
     /// strings (e.g. `json!("+15559876543")` or `json!(["+15559876543"])`).
     /// `sender_phone_number` accepts a digits-only 5-6 digit Short Code or 10+
@@ -963,6 +969,12 @@ impl MessagesDomain {
     /// Send an SMS message with landline/inactive number filtering.
     ///
     /// **POST** `/message/sms`
+    ///
+    /// Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a
+    /// request whose recipients are all test numbers returns
+    /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
+    /// Mixing test numbers with any other recipient is rejected with 400 and
+    /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
     ///
     /// Same as [`send_sms`](Self::send_sms) but with an additional
     /// `filter_landlines_and_inactive_numbers` flag. When `true`, landline
@@ -1100,6 +1112,12 @@ impl MessagesDomain {
     ///
     /// **POST** `/message/mms`
     ///
+    /// Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a
+    /// request whose recipients are all test numbers returns
+    /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
+    /// Mixing test numbers with any other recipient is rejected with 400 and
+    /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    ///
     /// - `images`: optional list of `(bytes, filename)` tuples.
     /// - `sender_phone_number`: digits-only 5-6 digit Short Code or 10+ digit
     ///   long number. A Short Code sender permits exactly one 10+ digit
@@ -1148,6 +1166,12 @@ impl MessagesDomain {
     ///
     /// **POST** `/message/mms`
     ///
+    /// Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a
+    /// request whose recipients are all test numbers returns
+    /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
+    /// Mixing test numbers with any other recipient is rejected with 400 and
+    /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    ///
     /// Same as [`send_mms`](Self::send_mms) but with an additional
     /// `filter_landlines_and_inactive_numbers` flag.
     #[allow(clippy::too_many_arguments)]
@@ -1186,6 +1210,12 @@ impl MessagesDomain {
     /// Send a group MMS message (multipart).
     ///
     /// **POST** `/message/groupMessage`
+    ///
+    /// Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a
+    /// request whose recipients are all test numbers returns
+    /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
+    /// Mixing test numbers with any other recipient is rejected with 400 and
+    /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
     ///
     /// Same parameters as [`send_mms`](Self::send_mms).
     /// Short Codes do not support group messaging; `sender_phone_number` must
@@ -1231,6 +1261,12 @@ impl MessagesDomain {
     /// Send a group MMS message with landline/inactive number filtering.
     ///
     /// **POST** `/message/groupMessage`
+    ///
+    /// Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a
+    /// request whose recipients are all test numbers returns
+    /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
+    /// Mixing test numbers with any other recipient is rejected with 400 and
+    /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
     ///
     /// Same as [`send_group_message`](Self::send_group_message) but with an
     /// additional `filter_landlines_and_inactive_numbers` flag.
