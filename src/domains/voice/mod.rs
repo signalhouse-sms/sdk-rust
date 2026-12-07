@@ -14,6 +14,7 @@ pub mod push_devices;
 pub mod sip_profiles;
 pub mod sip_trunks;
 pub mod tokens;
+pub mod webhooks;
 
 pub use analytics::{AnalyticsDomain, VoiceAnalyticsParams};
 pub use call_flows::{CallFlowsDomain, ListCallFlowsParams};
@@ -27,6 +28,7 @@ pub use push_devices::PushDevicesDomain;
 pub use sip_profiles::SipProfilesDomain;
 pub use sip_trunks::SipTrunksDomain;
 pub use tokens::TokensDomain;
+pub use webhooks::{ListVoiceWebhookDeliveriesParams, VoiceWebhooksDomain};
 
 /// Voice domain — wraps the Voice service (mounted under `/voice`).
 ///
@@ -43,6 +45,7 @@ pub use tokens::TokensDomain;
 /// * `client.voice.tokens`                     — Mint ephemeral SIP credentials for the browser voice SDK.
 /// * `client.voice.push_credentials`           — Mobile push: the Apple/Firebase credentials that wake your app for calls.
 /// * `client.voice.push_devices`               — Mobile push: register a device (called by the app with its voice token).
+/// * `client.voice.webhooks`                   — Webhook endpoints for call, recording and conference events.
 pub struct VoiceDomain {
     pub sip_trunks: SipTrunksDomain,
     pub sip_profiles: SipProfilesDomain,
@@ -56,6 +59,7 @@ pub struct VoiceDomain {
     pub tokens: TokensDomain,
     pub push_credentials: PushCredentialsDomain,
     pub push_devices: PushDevicesDomain,
+    pub webhooks: VoiceWebhooksDomain,
 }
 
 impl VoiceDomain {
@@ -72,7 +76,8 @@ impl VoiceDomain {
             global_voice_settings: GlobalVoiceSettingsDomain::new(Arc::clone(&http)),
             tokens: TokensDomain::new(Arc::clone(&http)),
             push_credentials: PushCredentialsDomain::new(Arc::clone(&http)),
-            push_devices: PushDevicesDomain::new(http),
+            push_devices: PushDevicesDomain::new(Arc::clone(&http)),
+            webhooks: VoiceWebhooksDomain::new(http),
         }
     }
 }

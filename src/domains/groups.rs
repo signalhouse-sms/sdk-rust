@@ -301,8 +301,9 @@ impl GroupsDomain {
     /// with a read-only call to Ontraport before anything is stored; a bad pair returns an error
     /// rather than saving. Returns `{ connected, webhookUrl, enabled }`.
     ///
-    /// Requires a Signal House Admin to have enabled `featureFlags.ontraportIntegration` for the
-    /// group first (opt-in, off by default) - otherwise this returns a validation error.
+    /// Requires `featureFlags.ontraportIntegration` to be on for the group - it defaults to true for
+    /// new groups, but a Signal House Admin can turn it off as a kill switch, in which case this
+    /// returns a validation error.
     ///
     /// **PUT** `/group/ontraport`
     pub async fn connect_ontraport(

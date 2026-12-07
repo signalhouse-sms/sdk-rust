@@ -728,7 +728,8 @@ impl MessagesDomain {
     }
 
     /// Get a paginated breakdown of failed messages grouped by error code. Each row contains
-    /// per-channel (sms/mms/p2p) error counts plus an enriched description.
+    /// per-channel (sms/mms/p2p) error counts plus an enriched description. The response's
+    /// `page` and `limit` are always JSON numbers (the validated values, defaults 1 and 50).
     ///
     /// **GET** `/message/analytics/by-error-code?...`
     pub async fn get_analytics_by_error_code(
@@ -924,6 +925,7 @@ impl MessagesDomain {
     /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
     /// Mixing test numbers with any other recipient is rejected with 400 and
     /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    /// `details.testPhoneNumbers` and `details.realPhoneNumbers` list the test numbers and the other recipients.
     ///
     /// `recipient_phone_numbers` may be a JSON string or a JSON array of
     /// strings (e.g. `json!("+15559876543")` or `json!(["+15559876543"])`).
@@ -975,6 +977,7 @@ impl MessagesDomain {
     /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
     /// Mixing test numbers with any other recipient is rejected with 400 and
     /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    /// `details.testPhoneNumbers` and `details.realPhoneNumbers` list the test numbers and the other recipients.
     ///
     /// Same as [`send_sms`](Self::send_sms) but with an additional
     /// `filter_landlines_and_inactive_numbers` flag. When `true`, landline
@@ -1117,6 +1120,7 @@ impl MessagesDomain {
     /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
     /// Mixing test numbers with any other recipient is rejected with 400 and
     /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    /// `details.testPhoneNumbers` and `details.realPhoneNumbers` list the test numbers and the other recipients.
     ///
     /// - `images`: optional list of `(bytes, filename)` tuples.
     /// - `sender_phone_number`: digits-only 5-6 digit Short Code or 10+ digit
@@ -1171,6 +1175,7 @@ impl MessagesDomain {
     /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
     /// Mixing test numbers with any other recipient is rejected with 400 and
     /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    /// `details.testPhoneNumbers` and `details.realPhoneNumbers` list the test numbers and the other recipients.
     ///
     /// Same as [`send_mms`](Self::send_mms) but with an additional
     /// `filter_landlines_and_inactive_numbers` flag.
@@ -1216,6 +1221,7 @@ impl MessagesDomain {
     /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
     /// Mixing test numbers with any other recipient is rejected with 400 and
     /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    /// `details.testPhoneNumbers` and `details.realPhoneNumbers` list the test numbers and the other recipients.
     ///
     /// Same parameters as [`send_mms`](Self::send_mms).
     /// Short Codes do not support group messaging; `sender_phone_number` must
@@ -1267,6 +1273,7 @@ impl MessagesDomain {
     /// `{ simulated: true, webhooks }` and no message is recorded, sent or charged.
     /// Mixing test numbers with any other recipient is rejected with 400 and
     /// `details.code` `MIXED_TEST_RECIPIENTS`; send them separately.
+    /// `details.testPhoneNumbers` and `details.realPhoneNumbers` list the test numbers and the other recipients.
     ///
     /// Same as [`send_group_message`](Self::send_group_message) but with an
     /// additional `filter_landlines_and_inactive_numbers` flag.
