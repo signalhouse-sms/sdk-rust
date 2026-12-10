@@ -411,6 +411,13 @@ CAMPAIGNS  (client.campaigns)
     Free text matches campaignId (also brandId on a staff read of all
     campaigns); field:term searches one field: campaignId or brandId.
 
+  get_campaigns_with_total(id, brand_id, subgroup_id, group_id, page, limit,
+      status, registration_type, search: &[&str],
+      options) -> Result<SignalHouseResponse>
+    Takes the same arguments as get_campaigns_with_search and sends
+    includeTotal=true: with group_id, page and limit, the response is
+    { data, total, page, limit, totalPages } instead of the array.
+
   create_campaign(campaign_data, options) -> Result<SignalHouseResponse>
     Create a new 10DLC campaign.
 
@@ -453,7 +460,7 @@ COMPLIANCE  (client.compliance)
     GET /compliance/cases. Newest first. status OPEN|LIFT_REQUESTED|CLOSED;
     stage new|customer|ready|lift_requested|closed; object_type
     CAMPAIGN|BRAND|NUMBER|RCS_AGENT|SUBGROUP; suspended: true for cases with an
-    open suspension or hold, false for the rest; from/to ISO 8601; sort
+    open suspension, false for the rest; from/to ISO 8601; sort
     createdAt (default)|fixBy|severity; limit 1-200. group_id defaults to your
     active group. Returns { data, total, page, limit, totalPages,
     counts: { open, waitingOnYou } }. Roles: api, admin, developer, billing,
@@ -482,6 +489,39 @@ COMPLIANCE  (client.compliance)
     GET /compliance/files/:fileId. data contains Some(Vec<u8>) with the exact
     file bytes on success. HTTP failures keep data None and the normal error
     and status fields. JSON methods retain SignalHouseResponse.
+    Roles: api, admin, developer, billing, user.
+
+  get_measures(GetComplianceMeasuresParams { group_id, scope, id, days,
+      children }, options) -> Result<SignalHouseResponse>
+    GET /compliance/measures. One entity's measures against Signal House's
+    lines for today|7|30|90 days: messaging and voice counts and judged
+    measures, the 7-day health, the standing (good|over|suspended|idle) and,
+    for your group, openItems. scope group (default)|subgroup|brand|campaign|
+    number; id is required unless scope is group. children adds a breakdown
+    by subgroup|brand|campaign|number.
+    Roles: api, admin, developer, billing, user.
+
+  get_measure_series(GetComplianceMeasureSeriesParams { group_id, scope, id,
+      days }, options) -> Result<SignalHouseResponse>
+    GET /compliance/measures/series. Daily message counts for the entity and
+    your group over 14|30 (default)|90 days, the lines, and the entity's
+    suspensions in the range. Returns { scope, id, days, points, lines,
+    suspensions }. Roles: api, admin, developer, billing, user.
+
+  get_statuses(level, ids: &[String], group_id: Option<&str>,
+      days: Option<&str>, options) -> Result<SignalHouseResponse>
+    GET /compliance/statuses. The standing of up to 100 subgroups, brands,
+    campaigns or numbers in one request, keyed by id. level subgroup|brand|
+    campaign|number; ids is sent as one comma-separated value. Numbers also
+    return calls: { places, blocked, labels }. Returns { days, statuses }.
+    Roles: api, admin, developer, billing, user.
+
+  get_flagged_messages(GetComplianceFlaggedMessagesParams { group_id, days,
+      category, page, limit }, options) -> Result<SignalHouseResponse>
+    GET /compliance/flagged. The messages the content check stopped before
+    sending, newest first, with the count per reason. The recipient shows only
+    its last 4 digits. limit 1-100. Returns { data, total, page, limit,
+    totalPages, categories, counts }.
     Roles: api, admin, developer, billing, user.
 
 
@@ -752,6 +792,18 @@ NUMBERS  (client.numbers)
     5 terms, each 3 to 100 characters. An empty slice sends no search key.
     A term is free text, or field:term to search one field: phoneNumber or
     friendlyName. A phone-like term matches the number's digits.
+
+  get_phone_numbers_with_total(&self,
+      phone_number: Option<&str>, campaign_id: Option<&str>,
+      registration_id: Option<&str>, brand_id: Option<&str>,
+      subgroup_id: Option<&str>, group_id: Option<&str>,
+      page: Option<u32>, limit: Option<u32>,
+      current_toll_free_carrier: Option<bool>, released: Option<bool>,
+      search: &[&str],
+      options: Option<&RequestOptions>) -> Result<SignalHouseResponse>
+    Takes the same arguments as get_phone_numbers_with_search and sends
+    includeTotal=true: with group_id, page and limit, the response is
+    { data, total, page, limit, totalPages } instead of the array.
 
   get_number_health(phone_number, options) -> Result<SignalHouseResponse>
     Get the health score, the same one the portal shows, (1–10) for an owned phone number.

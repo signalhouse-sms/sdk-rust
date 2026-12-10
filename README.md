@@ -91,6 +91,7 @@ HTTP errors are returned as `Ok(SignalHouseResponse)` with `success == false`, n
 | `campaigns` | 10DLC campaign registration |
 | `compliance` | Compliance cases (`/compliance`): read cases, answer requirements, upload and download files. Only Signal House opens, works and closes a case |
 | `groups` | Group management |
+| `insights` | AI Insights reads (`/insights`): reports, what replies were about, and the AI read of one message (404 until AI Insights is enabled) |
 | `landings` | Brand/campaign landing pages |
 | `messages` | Send SMS/MMS, message logs, analytics |
 | `notifications` | In-app notifications |

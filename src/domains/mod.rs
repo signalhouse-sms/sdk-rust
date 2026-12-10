@@ -5,6 +5,7 @@ pub mod brands;
 pub mod campaigns;
 pub mod compliance;
 pub mod groups;
+pub mod insights;
 pub mod landings;
 pub mod messages;
 pub mod notifications;

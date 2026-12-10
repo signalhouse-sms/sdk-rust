@@ -174,6 +174,80 @@ impl NumbersDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_phone_numbers(
+            phone_number,
+            campaign_id,
+            registration_id,
+            brand_id,
+            subgroup_id,
+            group_id,
+            page,
+            limit,
+            current_toll_free_carrier,
+            released,
+            search,
+            None,
+            options,
+        )
+        .await
+    }
+
+    /// [`NumbersDomain::get_phone_numbers_with_search`] with `includeTotal=true`: with `group_id`, `page` and
+    /// `limit`, the response is `{ data, total, page, limit, totalPages }` instead of the array.
+    ///
+    /// **GET** `/number?...&includeTotal=true`
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_phone_numbers_with_total(
+        &self,
+        phone_number: Option<&str>,
+        campaign_id: Option<&str>,
+        registration_id: Option<&str>,
+        brand_id: Option<&str>,
+        subgroup_id: Option<&str>,
+        group_id: Option<&str>,
+        page: Option<u32>,
+        limit: Option<u32>,
+        current_toll_free_carrier: Option<bool>,
+        released: Option<bool>,
+        search: &[&str],
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_phone_numbers(
+            phone_number,
+            campaign_id,
+            registration_id,
+            brand_id,
+            subgroup_id,
+            group_id,
+            page,
+            limit,
+            current_toll_free_carrier,
+            released,
+            search,
+            Some(true),
+            options,
+        )
+        .await
+    }
+
+    /// Send the phone number list read; `include_total` adds `includeTotal` when set.
+    #[allow(clippy::too_many_arguments)]
+    async fn fetch_phone_numbers(
+        &self,
+        phone_number: Option<&str>,
+        campaign_id: Option<&str>,
+        registration_id: Option<&str>,
+        brand_id: Option<&str>,
+        subgroup_id: Option<&str>,
+        group_id: Option<&str>,
+        page: Option<u32>,
+        limit: Option<u32>,
+        current_toll_free_carrier: Option<bool>,
+        released: Option<bool>,
+        search: &[&str],
+        include_total: Option<bool>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         let mut params = vec![
             ("phoneNumber", phone_number.map(String::from)),
             ("campaignId", campaign_id.map(String::from)),
@@ -188,6 +262,7 @@ impl NumbersDomain {
                 current_toll_free_carrier.map(|c| c.to_string()),
             ),
             ("released", released.map(|r| r.to_string())),
+            ("includeTotal", include_total.map(|flag| flag.to_string())),
         ];
         params.extend(search.iter().map(|term| ("search", Some(term.to_string()))));
         let qs = HttpClient::get_query_string(&params);

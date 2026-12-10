@@ -1,7 +1,10 @@
 //! Request-contract coverage for the compliance namespace (customer case methods).
 //! Run from sdks/rust: `cargo test --test compliance`.
 use serde_json::{json, Value};
-use signalhouse_sms::domains::compliance::GetComplianceCasesParams;
+use signalhouse_sms::domains::compliance::{
+    GetComplianceCasesParams, GetComplianceFlaggedMessagesParams, GetComplianceMeasureSeriesParams,
+    GetComplianceMeasuresParams,
+};
 use signalhouse_sms::{RequestOptions, SignalHouseClient, SignalHouseConfig, SignalHouseError};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -294,4 +297,81 @@ async fn get_file_keeps_normal_api_errors() {
         assert_eq!(response.error.as_deref(), Some(expected));
         request.join().unwrap();
     }
+}
+
+#[tokio::test]
+async fn get_measures_and_series_send_only_the_given_params() {
+    let wire = capture!(client => client.compliance.get_measures(
+        GetComplianceMeasuresParams {
+            scope: Some("campaign"),
+            id: Some("C3PW9NE"),
+            days: Some("30"),
+            children: Some("number"),
+            ..Default::default()
+        },
+        None
+    ));
+    assert_eq!(
+        request_line(&wire),
+        "GET /compliance/measures?scope=campaign&id=C3PW9NE&days=30&children=number"
+    );
+    assert_eq!(raw_body(&wire), "");
+
+    let wire = capture!(client => client.compliance.get_measures(Default::default(), None));
+    assert_eq!(request_line(&wire), "GET /compliance/measures");
+
+    let wire = capture!(client => client.compliance.get_measure_series(
+        GetComplianceMeasureSeriesParams {
+            scope: Some("number"),
+            id: Some("15125550100"),
+            days: Some("14"),
+            ..Default::default()
+        },
+        None
+    ));
+    assert_eq!(
+        request_line(&wire),
+        "GET /compliance/measures/series?scope=number&id=15125550100&days=14"
+    );
+}
+
+#[tokio::test]
+async fn get_statuses_joins_the_ids_and_requires_a_level() {
+    let ids = vec!["15125550100".to_string(), "15125550101".to_string()];
+    let wire = capture!(client => client.compliance.get_statuses("number", &ids, None, None, None));
+    assert_eq!(
+        request_line(&wire),
+        "GET /compliance/statuses?level=number&ids=15125550100%2C15125550101"
+    );
+    let one = vec!["1".to_string()];
+    assert!(rejected(
+        offline()
+            .compliance
+            .get_statuses("", &one, None, None, None)
+            .await
+    ));
+    assert!(rejected(
+        offline()
+            .compliance
+            .get_statuses("number", &[], None, None, None)
+            .await
+    ));
+}
+
+#[tokio::test]
+async fn get_flagged_messages_forwards_the_range_reason_and_page() {
+    let wire = capture!(client => client.compliance.get_flagged_messages(
+        GetComplianceFlaggedMessagesParams {
+            days: Some("7"),
+            category: Some("Phishing"),
+            page: Some(2),
+            limit: Some(25),
+            ..Default::default()
+        },
+        None
+    ));
+    assert_eq!(
+        request_line(&wire),
+        "GET /compliance/flagged?days=7&category=Phishing&page=2&limit=25"
+    );
 }

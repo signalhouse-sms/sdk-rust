@@ -24,7 +24,7 @@ pub struct GetComplianceCasesParams<'a> {
     pub object_id: Option<&'a str>,
     /// Only cases in this subgroup.
     pub subgroup_id: Option<&'a str>,
-    /// `true` for cases with an open suspension or hold, `false` for the rest.
+    /// `true` for cases with an open suspension, `false` for the rest.
     pub suspended: Option<bool>,
     /// Opened on or after this ISO 8601 time.
     pub from: Option<&'a str>,
@@ -35,6 +35,51 @@ pub struct GetComplianceCasesParams<'a> {
     /// Page number, from 1.
     pub page: Option<u32>,
     /// Cases per page, 1-200.
+    pub limit: Option<u32>,
+}
+
+/// Filters for [`ComplianceDomain::get_measures`]. Unset fields are left out of the query string.
+#[derive(Debug, Default)]
+pub struct GetComplianceMeasuresParams<'a> {
+    /// A group you can view; defaults to your active group.
+    pub group_id: Option<&'a str>,
+    /// `group` (default), `subgroup`, `brand`, `campaign` or `number`.
+    pub scope: Option<&'a str>,
+    /// The subgroup, brand, campaign or number; required unless `scope` is `group`.
+    pub id: Option<&'a str>,
+    /// `today`, `7` (default), `30` or `90`; each counts today.
+    pub days: Option<&'a str>,
+    /// Also break the entity down by `subgroup`, `brand`, `campaign` or `number`.
+    pub children: Option<&'a str>,
+}
+
+/// Filters for [`ComplianceDomain::get_measure_series`]. Unset fields are left out of the query
+/// string.
+#[derive(Debug, Default)]
+pub struct GetComplianceMeasureSeriesParams<'a> {
+    /// A group you can view; defaults to your active group.
+    pub group_id: Option<&'a str>,
+    /// `group` (default), `subgroup`, `brand`, `campaign` or `number`.
+    pub scope: Option<&'a str>,
+    /// The subgroup, brand, campaign or number; required unless `scope` is `group`.
+    pub id: Option<&'a str>,
+    /// `14`, `30` (default) or `90`.
+    pub days: Option<&'a str>,
+}
+
+/// Filters for [`ComplianceDomain::get_flagged_messages`]. Unset fields are left out of the query
+/// string.
+#[derive(Debug, Default)]
+pub struct GetComplianceFlaggedMessagesParams<'a> {
+    /// A group you can view; defaults to your active group.
+    pub group_id: Option<&'a str>,
+    /// `today`, `7` (default), `30` or `90`.
+    pub days: Option<&'a str>,
+    /// Only this reason, for example `Phishing`.
+    pub category: Option<&'a str>,
+    /// Page number, from 1.
+    pub page: Option<u32>,
+    /// Messages per page, 1-100.
     pub limit: Option<u32>,
 }
 
@@ -191,5 +236,127 @@ impl ComplianceDomain {
         HttpClient::require(&[("fileId", Some(file_id))])?;
         let path = format!("/compliance/files/{}", urlencoding::encode(file_id));
         self.http.request_file(&path, options).await
+    }
+
+    /// Get one entity's compliance measures for a range: counts, the period before, each measure
+    /// against Signal House's lines, the 7-day health, the standing and, for your group, the open
+    /// items.
+    ///
+    /// Returns `{ scope, id, groupId, days, window, updatedAt, entity, messaging, voice, health,
+    /// standing, openItems?, children? }`. Roles: api, admin, developer, billing, user.
+    ///
+    /// **GET** `/compliance/measures`
+    pub async fn get_measures(
+        &self,
+        params: GetComplianceMeasuresParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        let qs = HttpClient::get_query_string(&[
+            ("groupId", params.group_id.map(String::from)),
+            ("scope", params.scope.map(String::from)),
+            ("id", params.id.map(String::from)),
+            ("days", params.days.map(String::from)),
+            ("children", params.children.map(String::from)),
+        ]);
+        self.http
+            .request_json(
+                &format!("/compliance/measures{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
+    }
+
+    /// Get daily message counts for one entity and its group, for a trend chart, with the
+    /// entity's suspensions in the range.
+    ///
+    /// Returns `{ scope, id, days, points, lines, suspensions }`.
+    /// Roles: api, admin, developer, billing, user.
+    ///
+    /// **GET** `/compliance/measures/series`
+    pub async fn get_measure_series(
+        &self,
+        params: GetComplianceMeasureSeriesParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        let qs = HttpClient::get_query_string(&[
+            ("groupId", params.group_id.map(String::from)),
+            ("scope", params.scope.map(String::from)),
+            ("id", params.id.map(String::from)),
+            ("days", params.days.map(String::from)),
+        ]);
+        self.http
+            .request_json(
+                &format!("/compliance/measures/series{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
+    }
+
+    /// Get the compliance standing of each item on one page of a list, from one request. Numbers
+    /// also return `calls: { places, blocked, labels }`.
+    ///
+    /// `level` is `subgroup`, `brand`, `campaign` or `number`; `ids` is up to 100 ids of that
+    /// level, sent as one comma-separated value. `group_id` defaults to your active group; `days`
+    /// is `today`, `7` (default), `30` or `90`. Returns `{ days, statuses }`, keyed by id.
+    /// Roles: api, admin, developer, billing, user.
+    ///
+    /// **GET** `/compliance/statuses`
+    pub async fn get_statuses(
+        &self,
+        level: &str,
+        ids: &[String],
+        group_id: Option<&str>,
+        days: Option<&str>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        let joined_ids = ids.join(",");
+        HttpClient::require(&[("level", Some(level)), ("ids", Some(&joined_ids))])?;
+        let qs = HttpClient::get_query_string(&[
+            ("groupId", group_id.map(String::from)),
+            ("level", Some(level.to_string())),
+            ("ids", Some(joined_ids)),
+            ("days", days.map(String::from)),
+        ]);
+        self.http
+            .request_json(
+                &format!("/compliance/statuses{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
+    }
+
+    /// Get the messages Signal House's content check stopped before sending, newest first. The
+    /// recipient shows only its last 4 digits.
+    ///
+    /// Returns `{ data, total, page, limit, totalPages, categories, counts }`.
+    /// Roles: api, admin, developer, billing, user.
+    ///
+    /// **GET** `/compliance/flagged`
+    pub async fn get_flagged_messages(
+        &self,
+        params: GetComplianceFlaggedMessagesParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        let qs = HttpClient::get_query_string(&[
+            ("groupId", params.group_id.map(String::from)),
+            ("days", params.days.map(String::from)),
+            ("category", params.category.map(String::from)),
+            ("page", params.page.map(|n| n.to_string())),
+            ("limit", params.limit.map(|n| n.to_string())),
+        ]);
+        self.http
+            .request_json(
+                &format!("/compliance/flagged{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
     }
 }

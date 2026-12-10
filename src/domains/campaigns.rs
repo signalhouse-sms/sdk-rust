@@ -98,6 +98,72 @@ impl CampaignsDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_campaigns(
+            id,
+            brand_id,
+            subgroup_id,
+            group_id,
+            page,
+            limit,
+            status,
+            registration_type,
+            search,
+            None,
+            options,
+        )
+        .await
+    }
+
+    /// [`CampaignsDomain::get_campaigns_with_search`] with `includeTotal=true`: with `group_id`, `page` and `limit`,
+    /// the response is `{ data, total, page, limit, totalPages }` instead of the array.
+    ///
+    /// **GET** `/campaign?...&includeTotal=true`
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_campaigns_with_total(
+        &self,
+        id: Option<&str>,
+        brand_id: Option<&str>,
+        subgroup_id: Option<&str>,
+        group_id: Option<&str>,
+        page: Option<u32>,
+        limit: Option<u32>,
+        status: Option<&str>,
+        registration_type: Option<&str>,
+        search: &[&str],
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.fetch_campaigns(
+            id,
+            brand_id,
+            subgroup_id,
+            group_id,
+            page,
+            limit,
+            status,
+            registration_type,
+            search,
+            Some(true),
+            options,
+        )
+        .await
+    }
+
+    /// Send the campaign list read; `include_total` adds `includeTotal` when set.
+    #[allow(clippy::too_many_arguments)]
+    async fn fetch_campaigns(
+        &self,
+        id: Option<&str>,
+        brand_id: Option<&str>,
+        subgroup_id: Option<&str>,
+        group_id: Option<&str>,
+        page: Option<u32>,
+        limit: Option<u32>,
+        status: Option<&str>,
+        registration_type: Option<&str>,
+        search: &[&str],
+        include_total: Option<bool>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         let mut params = vec![
             ("id", id.map(String::from)),
             ("brandId", brand_id.map(String::from)),
@@ -107,6 +173,7 @@ impl CampaignsDomain {
             ("limit", limit.map(|l| l.to_string())),
             ("status", status.map(String::from)),
             ("registrationType", registration_type.map(String::from)),
+            ("includeTotal", include_total.map(|flag| flag.to_string())),
         ];
         params.extend(search.iter().map(|term| ("search", Some(term.to_string()))));
         let qs = HttpClient::get_query_string(&params);

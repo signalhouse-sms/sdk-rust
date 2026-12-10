@@ -10,6 +10,7 @@ use crate::domains::brands::BrandsDomain;
 use crate::domains::campaigns::CampaignsDomain;
 use crate::domains::compliance::ComplianceDomain;
 use crate::domains::groups::GroupsDomain;
+use crate::domains::insights::InsightsDomain;
 use crate::domains::landings::LandingsDomain;
 use crate::domains::messages::MessagesDomain;
 use crate::domains::notifications::NotificationsDomain;
@@ -250,6 +251,8 @@ pub struct SignalHouseClient {
     /// Compliance cases on `/compliance`: read cases, answer requirements, upload and download files.
     pub compliance: ComplianceDomain,
     pub groups: GroupsDomain,
+    /// AI Insights reads on `/insights`: reports, what replies were about, and the AI read of a message.
+    pub insights: InsightsDomain,
     pub landings: LandingsDomain,
     pub messages: MessagesDomain,
     pub notifications: NotificationsDomain,
@@ -301,6 +304,7 @@ impl SignalHouseClient {
             campaigns: CampaignsDomain::new(Arc::clone(&http)),
             compliance: ComplianceDomain::new(Arc::clone(&http)),
             groups: GroupsDomain::new(Arc::clone(&http)),
+            insights: InsightsDomain::new(Arc::clone(&http)),
             landings: LandingsDomain::new(Arc::clone(&http)),
             messages: MessagesDomain::new(Arc::clone(&http)),
             notifications: NotificationsDomain::new(Arc::clone(&http)),

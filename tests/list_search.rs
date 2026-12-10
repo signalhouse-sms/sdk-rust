@@ -182,3 +182,52 @@ async fn list_reads_without_search_are_unchanged() {
         .unwrap();
     assert_eq!(target(&request.join().unwrap()), "/number?groupId=G1");
 }
+
+#[tokio::test]
+async fn with_total_list_reads_send_include_total() {
+    let (client, request) = capture_server();
+    client
+        .campaigns
+        .get_campaigns_with_total(
+            None,
+            None,
+            None,
+            Some("G1"),
+            Some(1),
+            Some(25),
+            None,
+            None,
+            &[],
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        target(&request.join().unwrap()),
+        "/campaign?groupId=G1&page=1&limit=25&includeTotal=true"
+    );
+
+    let (client, request) = capture_server();
+    client
+        .numbers
+        .get_phone_numbers_with_total(
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("G1"),
+            Some(1),
+            Some(25),
+            None,
+            None,
+            &[],
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        target(&request.join().unwrap()),
+        "/number?groupId=G1&page=1&limit=25&includeTotal=true"
+    );
+}
