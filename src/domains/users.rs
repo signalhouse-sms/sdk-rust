@@ -106,6 +106,11 @@ impl UsersDomain {
     /// its restrictions (an empty array removes one); this needs an interactive admin or developer
     /// session, so an API key cannot change its own.
     ///
+    /// Setting `status` to `"inactive"` on an API key revokes it permanently: a revoked key cannot be
+    /// reactivated. A developer may only revoke a customer API key in the developer's active group or change its
+    /// restrictions, from an interactive session (not a connector token); a developer cannot reactivate a key,
+    /// change any other field, or update a human user.
+    ///
     /// **PUT** `/user/:id`
     pub async fn update_user(
         &self,

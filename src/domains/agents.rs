@@ -1189,9 +1189,13 @@ impl AgentsDomain {
     /// Pause an agent on one conversation (its number + one contact). The agent stops
     /// answering that contact on that number until the conversation is resumed; there is no
     /// timer. The conversation's pending replies are rejected. Pausing a paused conversation
-    /// keeps the original pause. `channel` must be `"sms"`; `endpoint_value` and
+    /// keeps the original pause, unless the number's previous owner left it: that pause is
+    /// replaced. `channel` must be `"sms"`; `endpoint_value` and
     /// `contact_identifier` are 10 to 15 digits, country code included, no `+` (see
     /// [`PauseAgentConversationData`]). Returns the pause.
+    ///
+    /// This call makes no owner check; see
+    /// [`Self::pause_agent_conversation_with_expected_subgroup`].
     ///
     /// **Roles:** api, admin, developer, billing, user.
     ///
@@ -1204,6 +1208,35 @@ impl AgentsDomain {
         pause_data: &PauseAgentConversationData,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.pause_agent_conversation_with_expected_subgroup(
+            channel,
+            endpoint_value,
+            contact_identifier,
+            pause_data,
+            None,
+            options,
+        )
+        .await
+    }
+
+    /// Pause like [`Self::pause_agent_conversation`], only if the number still belongs to the
+    /// subgroup you expect. `expected_subgroup_id` is the subgroup you believe the number's
+    /// agent belongs to: if the number belongs to another subgroup, the call returns 409 and
+    /// changes nothing. `None` omits it and pauses with no owner check, so do not pass the
+    /// result of an owner lookup that came back empty. Returns the pause.
+    ///
+    /// **Roles:** api, admin, developer, billing, user.
+    ///
+    /// **PUT** `/agent/pauses/:channel/:endpointValue/:contactIdentifier`
+    pub async fn pause_agent_conversation_with_expected_subgroup(
+        &self,
+        channel: &str,
+        endpoint_value: &str,
+        contact_identifier: &str,
+        pause_data: &PauseAgentConversationData,
+        expected_subgroup_id: Option<&str>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         HttpClient::require(&[
             ("channel", Some(channel)),
             ("endpointValue", Some(endpoint_value)),
@@ -1212,7 +1245,10 @@ impl AgentsDomain {
         let safe_channel = urlencoding::encode(channel);
         let safe_endpoint_value = urlencoding::encode(endpoint_value);
         let safe_contact_identifier = urlencoding::encode(contact_identifier);
-        let body = serde_json::to_value(pause_data)?;
+        let mut body = serde_json::to_value(pause_data)?;
+        if let Some(subgroup_id) = expected_subgroup_id {
+            body["expectedSubgroupId"] = subgroup_id.into();
+        }
         self.http
             .request_json(
                 &format!(
@@ -1239,6 +1275,33 @@ impl AgentsDomain {
         contact_identifier: &str,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.resume_agent_conversation_with_expected_subgroup(
+            channel,
+            endpoint_value,
+            contact_identifier,
+            None,
+            options,
+        )
+        .await
+    }
+
+    /// Resume an agent on a paused conversation, only if it still belongs to the subgroup you
+    /// expect. `expected_subgroup_id` is the subgroup you believe owns the pause: if the pause
+    /// or the number belongs to another subgroup, the call returns 409 and changes nothing.
+    /// `None` omits it and resumes with no owner check, so do not pass the result of an owner
+    /// lookup that came back empty. Returns the removed pause.
+    ///
+    /// **Roles:** api, admin, developer, billing, user.
+    ///
+    /// **DELETE** `/agent/pauses/:channel/:endpointValue/:contactIdentifier?expectedSubgroupId=...`
+    pub async fn resume_agent_conversation_with_expected_subgroup(
+        &self,
+        channel: &str,
+        endpoint_value: &str,
+        contact_identifier: &str,
+        expected_subgroup_id: Option<&str>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         HttpClient::require(&[
             ("channel", Some(channel)),
             ("endpointValue", Some(endpoint_value)),
@@ -1247,11 +1310,15 @@ impl AgentsDomain {
         let safe_channel = urlencoding::encode(channel);
         let safe_endpoint_value = urlencoding::encode(endpoint_value);
         let safe_contact_identifier = urlencoding::encode(contact_identifier);
+        let qs = HttpClient::get_query_string(&[(
+            "expectedSubgroupId",
+            expected_subgroup_id.map(|s| s.to_string()),
+        )]);
         self.http
             .request_json(
                 &format!(
-                    "/agent/pauses/{}/{}/{}",
-                    safe_channel, safe_endpoint_value, safe_contact_identifier
+                    "/agent/pauses/{}/{}/{}{}",
+                    safe_channel, safe_endpoint_value, safe_contact_identifier, qs
                 ),
                 Method::DELETE,
                 None,

@@ -599,6 +599,44 @@ GROUPS  (client.groups)
     enabled }.
 
 
+INSIGHTS  (client.insights)
+--------------------------------------------------------------------------------
+  Roles: api, admin, developer, billing, user. Rates are percentages, unrounded;
+  responseRate is replies per 100 sends, so it goes above 100 when replies
+  outnumber sends. Text with emphasis is { text, highlights }, each highlight a
+  { start, end } range in Unicode code points (end exclusive). The routes return
+  404 until AI Insights is enabled on the API.
+
+  get_insight_report(GetInsightReportParams { group_id, level, id,
+      window_days, start_date, end_date, date_bounds },
+      options) -> Result<SignalHouseResponse>
+    GET /insights. The AI Insights report for one campaign, brand, subgroup or
+    the whole account. level is "account", "subgroup", "brand" or "campaign"
+    (required); id is required below the account level. window_days is 1, 7
+    or 30 (default 7). Without start_date and end_date, the figures come from
+    the hourly report (UTC days); with both, they are read for your own dates
+    (date_bounds "day", the default, or "exact"). status is ready, collecting
+    or disabled.
+
+  get_reply_insights(GetReplyInsightsParams { group_id, start_date,
+      end_date, date_bounds, subgroup_id, brand_id, campaign_id,
+      phone_number, carrier, channel, region },
+      options) -> Result<SignalHouseResponse>
+    GET /insights/replies. What the replies in a date range were about: counts,
+    sentiment, themes by intent and up to 3 notable items. start_date and
+    end_date are required by the API; the range is at most 31 days. Filters
+    work as on messages.get_analytics.
+    Multi-value filters are comma-joined strings, except
+    carrier, a &[&str] sent as repeated keys, because a comma is read as part
+    of a carrier name.
+
+  get_message_insight(id, group_id, options) -> Result<SignalHouseResponse>
+    GET /insights/message. The AI read of one message by its _id: a reply's
+    intent and, when matched, the message it answered; a sent message's
+    template figures for the last 7 days. status is ready or disabled.
+    Required: id.
+
+
 LANDINGS  (client.landings)
 --------------------------------------------------------------------------------
   get_landings(GetLandingsParams { landing_id },
@@ -1351,6 +1389,10 @@ USERS  (client.users)
   update_user(id, data, options) -> Result<SignalHouseResponse>
     Update user information. For a customer API key, allowedIps / allowedCountries /
     allowedDestinationCountries replace its restrictions ([] removes one); needs an interactive admin/developer session.
+    Setting status to "inactive" on an API key revokes it permanently: no one can reactivate it.
+    A developer may only revoke a customer API key or change its restrictions, in the developer's
+    active group and from an interactive session (not a connector token). A developer cannot reactivate a key,
+    change any other field, or update a human user.
 
   delete_user(id, options) -> Result<SignalHouseResponse>
     Delete (deactivate) a user.
