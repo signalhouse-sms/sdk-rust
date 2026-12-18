@@ -1,5 +1,8 @@
 //! Request-contract coverage for the `search` terms on the subgroup, brand, campaign and number lists.
 //! Run from sdks/rust: `cargo test`.
+use signalhouse_sms::domains::campaigns::ListCampaignsParams;
+use signalhouse_sms::domains::numbers::ListPhoneNumbersParams;
+use signalhouse_sms::domains::subgroups::ListSubgroupsParams;
 use signalhouse_sms::{SignalHouseClient, SignalHouseConfig};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -229,5 +232,56 @@ async fn with_total_list_reads_send_include_total() {
     assert_eq!(
         target(&request.join().unwrap()),
         "/number?groupId=G1&page=1&limit=25&includeTotal=true"
+    );
+}
+
+#[tokio::test]
+async fn list_params_send_the_sort_status_and_total() {
+    let (client, request) = capture_server();
+    let params = ListSubgroupsParams {
+        group_id: Some("G1"),
+        page: Some(1),
+        limit: Some(25),
+        search: &["apex"],
+        sort_by: Some("createdAt"),
+        sort_order: Some("desc"),
+        include_total: Some(true),
+        ..Default::default()
+    };
+    client.subgroups.list_subgroups(params, None).await.unwrap();
+    assert_eq!(
+        target(&request.join().unwrap()),
+        "/subgroup?groupId=G1&page=1&limit=25&sortBy=createdAt&sortOrder=desc&includeTotal=true&search=apex"
+    );
+
+    let (client, request) = capture_server();
+    let params = ListCampaignsParams {
+        group_id: Some("G1"),
+        sort_by: Some("status"),
+        sort_order: Some("asc"),
+        ..Default::default()
+    };
+    client.campaigns.list_campaigns(params, None).await.unwrap();
+    assert_eq!(
+        target(&request.join().unwrap()),
+        "/campaign?groupId=G1&sortBy=status&sortOrder=asc"
+    );
+
+    let (client, request) = capture_server();
+    let params = ListPhoneNumbersParams {
+        group_id: Some("G1"),
+        status: Some("READY"),
+        sort_by: Some("createdAt"),
+        sort_order: Some("desc"),
+        ..Default::default()
+    };
+    client
+        .numbers
+        .list_phone_numbers(params, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        target(&request.join().unwrap()),
+        "/number?groupId=G1&status=READY&sortBy=createdAt&sortOrder=desc"
     );
 }

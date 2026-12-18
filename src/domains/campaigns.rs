@@ -9,6 +9,30 @@ use crate::error::SignalHouseError;
 use crate::request_options::RequestOptions;
 use crate::response::SignalHouseResponse;
 
+/// Filters for [`CampaignsDomain::list_campaigns`]. Unset fields are left out of the query string.
+#[derive(Debug, Default)]
+pub struct ListCampaignsParams<'a> {
+    pub id: Option<&'a str>,
+    pub brand_id: Option<&'a str>,
+    pub subgroup_id: Option<&'a str>,
+    pub group_id: Option<&'a str>,
+    pub page: Option<u32>,
+    pub limit: Option<u32>,
+    pub status: Option<&'a str>,
+    /// `TEN_DLC`, `TOLL_FREE` or `SHORT_CODE`.
+    pub registration_type: Option<&'a str>,
+    /// Search terms, each sent as its own `search` key; every term must match. At most 5 terms, each 3 to 100 characters.
+    pub search: &'a [&'a str],
+    /// `Some(true)` with `group_id`, `page` and `limit` returns `{ data, total, page, limit, totalPages }` instead of the
+    /// array.
+    pub include_total: Option<bool>,
+    /// With `group_id`, or on a staff read of all campaigns: `createdAt`, `campaignId`, `brandId`, `groupId`,
+    /// `subgroupId`, `usecase` or `status`. Unset keeps a group's list in `campaignId` order.
+    pub sort_by: Option<&'a str>,
+    /// Direction of `sort_by`: `asc`, or `desc` (the API default).
+    pub sort_order: Option<&'a str>,
+}
+
 /// Campaigns domain -- 10DLC campaign registration and management.
 pub struct CampaignsDomain {
     http: Arc<HttpClient>,
@@ -98,17 +122,19 @@ impl CampaignsDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        self.fetch_campaigns(
-            id,
-            brand_id,
-            subgroup_id,
-            group_id,
-            page,
-            limit,
-            status,
-            registration_type,
-            search,
-            None,
+        self.list_campaigns(
+            ListCampaignsParams {
+                id,
+                brand_id,
+                subgroup_id,
+                group_id,
+                page,
+                limit,
+                status,
+                registration_type,
+                search,
+                ..Default::default()
+            },
             options,
         )
         .await
@@ -132,51 +158,59 @@ impl CampaignsDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        self.fetch_campaigns(
-            id,
-            brand_id,
-            subgroup_id,
-            group_id,
-            page,
-            limit,
-            status,
-            registration_type,
-            search,
-            Some(true),
+        self.list_campaigns(
+            ListCampaignsParams {
+                id,
+                brand_id,
+                subgroup_id,
+                group_id,
+                page,
+                limit,
+                status,
+                registration_type,
+                search,
+                include_total: Some(true),
+                ..Default::default()
+            },
             options,
         )
         .await
     }
 
-    /// Send the campaign list read; `include_total` adds `includeTotal` when set.
-    #[allow(clippy::too_many_arguments)]
-    async fn fetch_campaigns(
+    /// Get a list of campaigns with every filter, the sort and the total.
+    ///
+    /// **GET** `/campaign?...`
+    pub async fn list_campaigns(
         &self,
-        id: Option<&str>,
-        brand_id: Option<&str>,
-        subgroup_id: Option<&str>,
-        group_id: Option<&str>,
-        page: Option<u32>,
-        limit: Option<u32>,
-        status: Option<&str>,
-        registration_type: Option<&str>,
-        search: &[&str],
-        include_total: Option<bool>,
+        params: ListCampaignsParams<'_>,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        let mut params = vec![
-            ("id", id.map(String::from)),
-            ("brandId", brand_id.map(String::from)),
-            ("subgroupId", subgroup_id.map(String::from)),
-            ("groupId", group_id.map(String::from)),
-            ("page", page.map(|p| p.to_string())),
-            ("limit", limit.map(|l| l.to_string())),
-            ("status", status.map(String::from)),
-            ("registrationType", registration_type.map(String::from)),
-            ("includeTotal", include_total.map(|flag| flag.to_string())),
+        let mut query = vec![
+            ("id", params.id.map(String::from)),
+            ("brandId", params.brand_id.map(String::from)),
+            ("subgroupId", params.subgroup_id.map(String::from)),
+            ("groupId", params.group_id.map(String::from)),
+            ("page", params.page.map(|value| value.to_string())),
+            ("limit", params.limit.map(|value| value.to_string())),
+            ("status", params.status.map(String::from)),
+            (
+                "registrationType",
+                params.registration_type.map(String::from),
+            ),
+            (
+                "includeTotal",
+                params.include_total.map(|value| value.to_string()),
+            ),
+            ("sortBy", params.sort_by.map(String::from)),
+            ("sortOrder", params.sort_order.map(String::from)),
         ];
-        params.extend(search.iter().map(|term| ("search", Some(term.to_string()))));
-        let qs = HttpClient::get_query_string(&params);
+        query.extend(
+            params
+                .search
+                .iter()
+                .map(|term| ("search", Some(term.to_string()))),
+        );
+        let qs = HttpClient::get_query_string(&query);
         self.http
             .request_json(&format!("/campaign{}", qs), Method::GET, None, options)
             .await

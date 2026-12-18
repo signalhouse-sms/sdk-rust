@@ -23,8 +23,12 @@ pub struct CreateRcsAgentParams<'a> {
     /// `Call`, `Website` and `Email`).
     pub agent: Option<&'a Value>,
     /// The launch text: `{ optInDetails, optInUrl, optInResponse, optOutDetails, optOutResponse,
-    /// helpResponse, campaignDescription, messageExamples, estimatedMonthlyVolume, launchVideoUrl }`.
-    /// Every field is required before the launch request. Blank fields fill from the linked campaign.
+    /// helpResponse, campaignDescription, messageExamples, estimatedMonthlyVolume, launchVideoUrl,
+    /// launchUseCases }`. Every field but `launchUseCases` is required before the launch request. Blank
+    /// fields fill from the linked campaign. `launchUseCases` is what the launch request says the agent
+    /// sends, 1-5 of `ALERTS`, `CHAT`, `DONATION`, `EDUCATION`, `FRAUD_ALERTS`, `PROMOTIONAL_MARKETING`,
+    /// `PUBLIC_SERVICE_ANNOUNCEMENT`, `TWO_FACTOR_AUTHENTICATION`, `VOTING_POLLING`, `POLITICAL`, `M2M`
+    /// and `SWEEPSTAKES_CONTEST`; left out, it defaults from `use_case`.
     pub consent: Option<&'a Value>,
     /// The launch contact: `{ firstName, lastName, role, email, mobile }`, the individual at the
     /// brand the carrier partner's reviewers may write to. Required in full before the launch request.

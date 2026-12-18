@@ -418,6 +418,14 @@ CAMPAIGNS  (client.campaigns)
     includeTotal=true: with group_id, page and limit, the response is
     { data, total, page, limit, totalPages } instead of the array.
 
+  list_campaigns(ListCampaignsParams { id, brand_id, subgroup_id, group_id,
+      page, limit, status, registration_type, search: &[&str], include_total,
+      sort_by, sort_order }, options) -> Result<SignalHouseResponse>
+    List campaigns with every filter (GET /campaign); leave a field out with
+    ..Default::default().
+    sort_by (with group_id): campaignId, brandId, subgroupId, createdAt, status
+    or usecase. sort_order: asc or desc (default).
+
   create_campaign(campaign_data, options) -> Result<SignalHouseResponse>
     Create a new 10DLC campaign.
 
@@ -492,13 +500,19 @@ COMPLIANCE  (client.compliance)
     Roles: api, admin, developer, billing, user.
 
   get_measures(GetComplianceMeasuresParams { group_id, scope, id, days,
-      children }, options) -> Result<SignalHouseResponse>
+      children, children_sort_by, children_sort_order,
+      include_calling_tables }, options) -> Result<SignalHouseResponse>
     GET /compliance/measures. One entity's measures against Signal House's
     lines for today|7|30|90 days: messaging and voice counts and judged
     measures, the 7-day health, the standing (good|over|suspended|idle) and,
     for your group, openItems. scope group (default)|subgroup|brand|campaign|
     number; id is required unless scope is group. children adds a breakdown
-    by subgroup|brand|campaign|number.
+    by subgroup|brand|campaign|number. children_sort_by sorts it by name|
+    standing|outbound|spamReportedNumbers|optOutRate|carrierFilteringRate|
+    flaggedRate|optOutSends; children_sort_order is asc|desc (default).
+    include_calling_tables Some(true) adds calling: { numbers, subgroups,
+    truncated }, the numbers that placed calls, riskiest first, and the same
+    calls per subgroup.
     Roles: api, admin, developer, billing, user.
 
   get_measure_series(GetComplianceMeasureSeriesParams { group_id, scope, id,
@@ -843,6 +857,18 @@ NUMBERS  (client.numbers)
     includeTotal=true: with group_id, page and limit, the response is
     { data, total, page, limit, totalPages } instead of the array.
 
+  list_phone_numbers(ListPhoneNumbersParams { phone_number, campaign_id,
+      registration_id, brand_id, subgroup_id, group_id, page, limit,
+      current_toll_free_carrier, released, search: &[&str], include_total,
+      status, sort_by, sort_order }, options) -> Result<SignalHouseResponse>
+    List your phone numbers with every filter (GET /number); leave a field out
+    with ..Default::default().
+    status (with group_id): PENDING, IN_PROGRESS, READY, DEACTIVATED,
+    PENDING_RELEASE or RELEASED. RELEASED needs released Some(true), which takes
+    no other status.
+    sort_by (with group_id): phoneNumber, createdAt, status or campaignId.
+    sort_order: asc or desc (default).
+
   get_number_health(phone_number, options) -> Result<SignalHouseResponse>
     Get the health score, the same one the portal shows, (1–10) for an owned phone number.
     Returns sevenDay and thirtyDay breakdowns matching the portal.
@@ -950,6 +976,16 @@ SUBGROUPS  (client.subgroups)
     5 terms, each 3 to 100 characters. An empty slice sends no search key.
     A term is free text, or field:term to search one field: subgroupId,
     subgroupName or subgroupCompanyName.
+
+  list_subgroups(ListSubgroupsParams { id, group_id, page, limit,
+      search: &[&str], sort_by, sort_order, include_total },
+      options) -> Result<SignalHouseResponse>
+    List subgroups with every filter (GET /subgroup); leave a field out with
+    ..Default::default().
+    sort_by (with group_id): subgroupId, subgroupName, createdAt or status.
+    sort_order: asc or desc (default).
+    include_total: with group_id, page and limit, Some(true) returns
+    { data, total, page, limit, totalPages } instead of the array.
 
   create_subgroup(subgroup_data,
       options) -> Result<SignalHouseResponse>

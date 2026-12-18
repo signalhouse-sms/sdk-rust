@@ -8,6 +8,24 @@ use crate::error::SignalHouseError;
 use crate::request_options::RequestOptions;
 use crate::response::SignalHouseResponse;
 
+/// Filters for [`SubgroupsDomain::list_subgroups`]. Unset fields are left out of the query string.
+#[derive(Debug, Default)]
+pub struct ListSubgroupsParams<'a> {
+    pub id: Option<&'a str>,
+    pub group_id: Option<&'a str>,
+    pub page: Option<u32>,
+    pub limit: Option<u32>,
+    /// Search terms, each sent as its own `search` key; every term must match. At most 5 terms, each 3 to 100 characters.
+    pub search: &'a [&'a str],
+    /// With `group_id`: `subgroupId`, `subgroupName`, `createdAt` or `status`. Unset keeps `subgroupId` order.
+    pub sort_by: Option<&'a str>,
+    /// Direction of `sort_by`: `asc`, or `desc` (the API default).
+    pub sort_order: Option<&'a str>,
+    /// `Some(true)` with `group_id`, `page` and `limit` returns `{ data, total, page, limit, totalPages }` instead of the
+    /// array.
+    pub include_total: Option<bool>,
+}
+
 /// Subgroups domain -- subgroup CRUD operations.
 pub struct SubgroupsDomain {
     http: Arc<HttpClient>,
@@ -50,14 +68,47 @@ impl SubgroupsDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        let mut params = vec![
-            ("id", id.map(String::from)),
-            ("groupId", group_id.map(String::from)),
-            ("page", page.map(|p| p.to_string())),
-            ("limit", limit.map(|l| l.to_string())),
+        self.list_subgroups(
+            ListSubgroupsParams {
+                id,
+                group_id,
+                page,
+                limit,
+                search,
+                ..Default::default()
+            },
+            options,
+        )
+        .await
+    }
+
+    /// Get a list of subgroups with every filter, the sort and the total.
+    ///
+    /// **GET** `/subgroup?...`
+    pub async fn list_subgroups(
+        &self,
+        params: ListSubgroupsParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        let mut query = vec![
+            ("id", params.id.map(String::from)),
+            ("groupId", params.group_id.map(String::from)),
+            ("page", params.page.map(|value| value.to_string())),
+            ("limit", params.limit.map(|value| value.to_string())),
+            ("sortBy", params.sort_by.map(String::from)),
+            ("sortOrder", params.sort_order.map(String::from)),
+            (
+                "includeTotal",
+                params.include_total.map(|value| value.to_string()),
+            ),
         ];
-        params.extend(search.iter().map(|term| ("search", Some(term.to_string()))));
-        let qs = HttpClient::get_query_string(&params);
+        query.extend(
+            params
+                .search
+                .iter()
+                .map(|term| ("search", Some(term.to_string()))),
+        );
+        let qs = HttpClient::get_query_string(&query);
         self.http
             .request_json(&format!("/subgroup{}", qs), Method::GET, None, options)
             .await

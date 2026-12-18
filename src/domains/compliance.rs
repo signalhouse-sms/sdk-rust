@@ -51,6 +51,14 @@ pub struct GetComplianceMeasuresParams<'a> {
     pub days: Option<&'a str>,
     /// Also break the entity down by `subgroup`, `brand`, `campaign` or `number`.
     pub children: Option<&'a str>,
+    /// With `children`: `name`, `standing`, `outbound`, `spamReportedNumbers`, `optOutRate`, `carrierFilteringRate`,
+    /// `flaggedRate` or `optOutSends`.
+    pub children_sort_by: Option<&'a str>,
+    /// Direction of `children_sort_by`: `asc`, or `desc` (default).
+    pub children_sort_order: Option<&'a str>,
+    /// `Some(true)` also returns `calling`: the numbers that placed calls, riskiest first, and the same calls per
+    /// subgroup.
+    pub include_calling_tables: Option<bool>,
 }
 
 /// Filters for [`ComplianceDomain::get_measure_series`]. Unset fields are left out of the query
@@ -243,7 +251,7 @@ impl ComplianceDomain {
     /// items.
     ///
     /// Returns `{ scope, id, groupId, days, window, updatedAt, entity, messaging, voice, health,
-    /// standing, openItems?, children? }`. Roles: api, admin, developer, billing, user.
+    /// standing, openItems?, children?, calling? }`. Roles: api, admin, developer, billing, user.
     ///
     /// **GET** `/compliance/measures`
     pub async fn get_measures(
@@ -257,6 +265,15 @@ impl ComplianceDomain {
             ("id", params.id.map(String::from)),
             ("days", params.days.map(String::from)),
             ("children", params.children.map(String::from)),
+            ("childrenSortBy", params.children_sort_by.map(String::from)),
+            (
+                "childrenSortOrder",
+                params.children_sort_order.map(String::from),
+            ),
+            (
+                "includeCallingTables",
+                params.include_calling_tables.map(|flag| flag.to_string()),
+            ),
         ]);
         self.http
             .request_json(

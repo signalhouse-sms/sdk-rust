@@ -94,6 +94,51 @@ impl BillingDomain {
             .await
     }
 
+    /// Get one group's transactions created before a timestamp (exclusive), newest first. Pass the
+    /// last row's `createdAt` as `before` for the next page; a page can exceed the limit when rows tie
+    /// on its last timestamp. Start with a far-future value such as `9999-12-31T23:59:59.999Z`. `category` takes the same values as `get_transaction_history_by_category`.
+    ///
+    /// **GET** `/billing/wallet/transactionHistory?...`
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_transaction_history_before(
+        &self,
+        group_id: &str,
+        before: &str,
+        subgroup_id: Option<&str>,
+        brand_id: Option<&str>,
+        campaign_id: Option<&str>,
+        entry_type: Option<&str>,
+        transaction_type: Option<&str>,
+        category: Option<&str>,
+        start_date: Option<&str>,
+        end_date: Option<&str>,
+        limit: Option<u32>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        HttpClient::require(&[("groupId", Some(group_id)), ("before", Some(before))])?;
+        let qs = HttpClient::get_query_string(&[
+            ("groupId", Some(group_id.to_string())),
+            ("before", Some(before.to_string())),
+            ("subgroupId", subgroup_id.map(String::from)),
+            ("brandId", brand_id.map(String::from)),
+            ("campaignId", campaign_id.map(String::from)),
+            ("entryType", entry_type.map(String::from)),
+            ("transactionType", transaction_type.map(String::from)),
+            ("category", category.map(String::from)),
+            ("startDate", start_date.map(String::from)),
+            ("endDate", end_date.map(String::from)),
+            ("limit", limit.map(|value| value.to_string())),
+        ]);
+        self.http
+            .request_json(
+                &format!("/billing/wallet/transactionHistory{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
+    }
+
     /// Get payment history (wallet recharge transactions) with server-side pagination.
     ///
     /// **GET** `/billing/wallet/paymentHistory?...`

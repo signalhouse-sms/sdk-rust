@@ -9,6 +9,36 @@ use crate::error::SignalHouseError;
 use crate::request_options::RequestOptions;
 use crate::response::SignalHouseResponse;
 
+/// Filters for [`NumbersDomain::list_phone_numbers`]. Unset fields are left out of the query string.
+#[derive(Debug, Default)]
+pub struct ListPhoneNumbersParams<'a> {
+    pub phone_number: Option<&'a str>,
+    pub campaign_id: Option<&'a str>,
+    pub registration_id: Option<&'a str>,
+    pub brand_id: Option<&'a str>,
+    pub subgroup_id: Option<&'a str>,
+    pub group_id: Option<&'a str>,
+    pub page: Option<u32>,
+    pub limit: Option<u32>,
+    /// `Some(true)` with `group_id` or `subgroup_id` returns only toll-free numbers that a new toll-free campaign in that
+    /// group can use.
+    pub current_toll_free_carrier: Option<bool>,
+    /// `Some(true)` with `subgroup_id` or `group_id` returns only its released numbers instead of its active ones.
+    pub released: Option<bool>,
+    /// Search terms, each sent as its own `search` key; every term must match. At most 5 terms, each 3 to 100 characters.
+    pub search: &'a [&'a str],
+    /// `Some(true)` with `group_id`, `page` and `limit` returns `{ data, total, page, limit, totalPages }` instead of the
+    /// array.
+    pub include_total: Option<bool>,
+    /// With `group_id`: `PENDING`, `IN_PROGRESS`, `READY`, `DEACTIVATED`, `PENDING_RELEASE` or `RELEASED`. `RELEASED`
+    /// needs `released: Some(true)`, which takes no other status.
+    pub status: Option<&'a str>,
+    /// With `group_id`: `phoneNumber`, `createdAt`, `status` or `campaignId`. Unset keeps `phoneNumber` order.
+    pub sort_by: Option<&'a str>,
+    /// Direction of `sort_by`: `asc`, or `desc` (the API default).
+    pub sort_order: Option<&'a str>,
+}
+
 /// Numbers domain -- phone number purchasing, assignment, and management.
 pub struct NumbersDomain {
     http: Arc<HttpClient>,
@@ -174,19 +204,21 @@ impl NumbersDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        self.fetch_phone_numbers(
-            phone_number,
-            campaign_id,
-            registration_id,
-            brand_id,
-            subgroup_id,
-            group_id,
-            page,
-            limit,
-            current_toll_free_carrier,
-            released,
-            search,
-            None,
+        self.list_phone_numbers(
+            ListPhoneNumbersParams {
+                phone_number,
+                campaign_id,
+                registration_id,
+                brand_id,
+                subgroup_id,
+                group_id,
+                page,
+                limit,
+                current_toll_free_carrier,
+                released,
+                search,
+                ..Default::default()
+            },
             options,
         )
         .await
@@ -212,60 +244,66 @@ impl NumbersDomain {
         search: &[&str],
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        self.fetch_phone_numbers(
-            phone_number,
-            campaign_id,
-            registration_id,
-            brand_id,
-            subgroup_id,
-            group_id,
-            page,
-            limit,
-            current_toll_free_carrier,
-            released,
-            search,
-            Some(true),
+        self.list_phone_numbers(
+            ListPhoneNumbersParams {
+                phone_number,
+                campaign_id,
+                registration_id,
+                brand_id,
+                subgroup_id,
+                group_id,
+                page,
+                limit,
+                current_toll_free_carrier,
+                released,
+                search,
+                include_total: Some(true),
+                ..Default::default()
+            },
             options,
         )
         .await
     }
 
-    /// Send the phone number list read; `include_total` adds `includeTotal` when set.
-    #[allow(clippy::too_many_arguments)]
-    async fn fetch_phone_numbers(
+    /// Get a list of owned phone numbers with every filter, the sort and the total.
+    ///
+    /// **GET** `/number?...`
+    pub async fn list_phone_numbers(
         &self,
-        phone_number: Option<&str>,
-        campaign_id: Option<&str>,
-        registration_id: Option<&str>,
-        brand_id: Option<&str>,
-        subgroup_id: Option<&str>,
-        group_id: Option<&str>,
-        page: Option<u32>,
-        limit: Option<u32>,
-        current_toll_free_carrier: Option<bool>,
-        released: Option<bool>,
-        search: &[&str],
-        include_total: Option<bool>,
+        params: ListPhoneNumbersParams<'_>,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
-        let mut params = vec![
-            ("phoneNumber", phone_number.map(String::from)),
-            ("campaignId", campaign_id.map(String::from)),
-            ("registrationId", registration_id.map(String::from)),
-            ("brandId", brand_id.map(String::from)),
-            ("subgroupId", subgroup_id.map(String::from)),
-            ("groupId", group_id.map(String::from)),
-            ("page", page.map(|p| p.to_string())),
-            ("limit", limit.map(|l| l.to_string())),
+        let mut query = vec![
+            ("phoneNumber", params.phone_number.map(String::from)),
+            ("campaignId", params.campaign_id.map(String::from)),
+            ("registrationId", params.registration_id.map(String::from)),
+            ("brandId", params.brand_id.map(String::from)),
+            ("subgroupId", params.subgroup_id.map(String::from)),
+            ("groupId", params.group_id.map(String::from)),
+            ("page", params.page.map(|value| value.to_string())),
+            ("limit", params.limit.map(|value| value.to_string())),
             (
                 "currentTollFreeCarrier",
-                current_toll_free_carrier.map(|c| c.to_string()),
+                params
+                    .current_toll_free_carrier
+                    .map(|value| value.to_string()),
             ),
-            ("released", released.map(|r| r.to_string())),
-            ("includeTotal", include_total.map(|flag| flag.to_string())),
+            ("released", params.released.map(|value| value.to_string())),
+            (
+                "includeTotal",
+                params.include_total.map(|value| value.to_string()),
+            ),
+            ("status", params.status.map(String::from)),
+            ("sortBy", params.sort_by.map(String::from)),
+            ("sortOrder", params.sort_order.map(String::from)),
         ];
-        params.extend(search.iter().map(|term| ("search", Some(term.to_string()))));
-        let qs = HttpClient::get_query_string(&params);
+        query.extend(
+            params
+                .search
+                .iter()
+                .map(|term| ("search", Some(term.to_string()))),
+        );
+        let qs = HttpClient::get_query_string(&query);
         self.http
             .request_json(&format!("/number{}", qs), Method::GET, None, options)
             .await
