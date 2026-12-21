@@ -72,6 +72,10 @@ impl CampaignsDomain {
     /// `source` is CARRIER, UPSTREAM or BRAND (the carrier suspended the whole brand). A suspension applies to one
     /// carrier, so `status` stays ACTIVE. Subscribe to the CAMPAIGN_SUSPENDED / CAMPAIGN_UNSUSPENDED webhook events
     /// to be told when an entry opens or is lifted.
+    ///
+    /// On a CNP campaign (its `cnp` field is set), `brandId` is the TCR brand ID and there is no Signal House
+    /// brand record for it, so the brand's details are in `cnp.brand`: `{ brandId, displayName, companyName,
+    /// entityType, website, email, phone }`.
     #[allow(clippy::too_many_arguments)]
     pub async fn get_campaigns(
         &self,
@@ -295,6 +299,40 @@ impl CampaignsDomain {
         self.http
             .request_json(
                 &format!("/campaign/throughput-usage{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
+    }
+
+    /// List an account's CNP campaigns, newest share first. A CNP campaign is one a CSP registered in its own TCR
+    /// account and shared with Signal House; it shows up here only after Signal House staff approve or decline it for
+    /// this account. Roles: api, admin, developer, billing, user. `limit` defaults to 25, at most 100.
+    ///
+    /// Returns `{ data, total, page, limit, totalPages }`. Each row is `{ campaignId, cspId, cspName, sharedAt,
+    /// tcrStatus, sharingStatus, reviewStatus, reviewedAt, decline, withdrawnAt, withdrawnReason, brand, usecase,
+    /// description, campaign }`; `decline` is `{ explanation, rejectionCategories, declinedAt }` or null, and
+    /// `campaign` is `{ status, electedAt, submissionQueuedAt, lastError, recheckRequestedAt }` or null when this
+    /// account has no campaign for it.
+    ///
+    /// **GET** `/campaign/cnp/group/:groupId`
+    pub async fn get_group_cnp_campaigns(
+        &self,
+        group_id: &str,
+        page: Option<u32>,
+        limit: Option<u32>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        HttpClient::require(&[("groupId", Some(group_id))])?;
+        let safe = urlencoding::encode(group_id);
+        let qs = HttpClient::get_query_string(&[
+            ("page", page.map(|p| p.to_string())),
+            ("limit", limit.map(|l| l.to_string())),
+        ]);
+        self.http
+            .request_json(
+                &format!("/campaign/cnp/group/{}{}", safe, qs),
                 Method::GET,
                 None,
                 options,
@@ -549,6 +587,10 @@ impl CampaignsDomain {
 
     /// Update an existing campaign.
     ///
+    /// For a CNP campaign (its `cnp` field is set), only `tag` can change; any other field returns 400
+    /// "This is a CNP campaign registered in your own TCR account. Change it in TCR and we'll pick up the
+    /// changes automatically. Only the tag can be changed here."
+    ///
     /// **PUT** `/campaign/:campaignId`
     ///
     /// For a Toll-Free campaign, pass the editable Toll-Free fields under a `tollFree` sub-object in
@@ -576,6 +618,9 @@ impl CampaignsDomain {
 
     /// Delete a campaign (mark as EXPIRED).
     ///
+    /// For a CNP campaign, customers get 400 "This is a CNP campaign registered in your own TCR account. To
+    /// stop it, deactivate it in TCR and we'll expire it here automatically." Signal House staff can delete it.
+    ///
     /// **DELETE** `/campaign/:campaignId`
     pub async fn delete_campaign(
         &self,
@@ -596,6 +641,10 @@ impl CampaignsDomain {
 
     /// Appeal a DCA-rejected campaign.
     ///
+    /// For a CNP campaign, only Signal House staff can appeal; customers get 400 "This is a CNP campaign.
+    /// Update it in your TCR account and our team will resubmit it for you." Staff can also resubmit a CNP
+    /// campaign in TCR_UPSTREAM_FAILED, DCA_DRAFT, DCA_DRAFT_FAILED or DCA_REGISTER_FAILED.
+    ///
     /// **POST** `/campaign/appealDcaRejection/:campaignId`
     pub async fn appeal_dca_rejection(
         &self,
@@ -615,6 +664,9 @@ impl CampaignsDomain {
     }
 
     /// Nudge a connectivity partner to prioritize review of a campaign in PENDING_DCA_APPROVAL status.
+    ///
+    /// A CNP campaign can't be nudged: every role gets 400 "This is a CNP campaign registered in your own
+    /// TCR account, so it can't be nudged from here."
     ///
     /// **POST** `/campaign/nudge/:campaignId`
     pub async fn nudge_dca_for_campaign(

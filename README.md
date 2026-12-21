@@ -74,7 +74,7 @@ let resp = client.users.get_users(None, None, None, Some(&opts)).await?;
 ```
 
 Set `idempotency_key` on `RequestOptions` to make a create, update or delete safe to retry: the SDK sends it as the
-`Idempotency-Key` header, and a retry with the same key and request replays the first response instead of running it
+`Idempotency-Key` header, and a retry with the same key and request replays the stored result instead of running it
 again. Keys are scoped to the authenticated user and kept for 24 hours.
 
 ## Error Handling

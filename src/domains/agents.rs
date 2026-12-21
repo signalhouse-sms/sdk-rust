@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use reqwest::Method;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::client::HttpClient;
 use crate::error::SignalHouseError;
@@ -163,6 +163,16 @@ pub struct EndConversationRequest {
     pub metadata: Option<serde_json::Value>,
 }
 
+/// Reads a present field as `Some`, so an explicit `null` stays `Some(None)` (clear) instead of
+/// collapsing into the missing-field `None`. Pair with `#[serde(default)]`.
+fn present_or_null<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
 /// Data used to create or update (upsert) an agent's per-channel setting. Field names are
 /// snake_case in Rust but serialize to the camelCase keys the API expects; every field is
 /// optional and omitted from the request body when `None`.
@@ -236,6 +246,16 @@ pub struct UpsertAgentChannelSettingData {
     /// other promise is held for review. A non-empty list on webchat or voice is rejected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub allowed_commitments: Option<Vec<AgentCommitment>>,
+    /// SMS channel only: when the agent may send by itself on autopilot, in the contact's time
+    /// zone; outside it a reply is held for a person (reason `"reply_hours"`). Quiet hours still
+    /// apply. `None` omits the field; `Some(Some(hours))` sets it; `Some(None)` sends `null`,
+    /// removing the limit. Hours on webchat or voice are rejected.
+    #[serde(
+        default,
+        deserialize_with = "present_or_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reply_hours: Option<Option<AgentReplyHours>>,
     /// Ambient audio bed played under the call; `None` = silence.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub background_sound: Option<AgentBackgroundSound>,
@@ -350,6 +370,18 @@ pub struct AgentCommitment {
     /// Optional note shown to staff (up to 200 characters).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+}
+
+/// When an SMS agent may send by itself on autopilot, in the contact's time zone.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentReplyHours {
+    /// The 24h `"HH:MM"` time replies may start, no earlier than `"09:00"`.
+    pub start: String,
+    /// The 24h `"HH:MM"` time replies stop, after `start` and no later than `"21:00"`.
+    pub end: String,
+    /// Weekdays, `"monday"` to `"sunday"`, each listed at most once.
+    pub days: Vec<String>,
 }
 
 /// An ambient audio bed played under a call. Presets come from a fixed set provided by
@@ -1330,8 +1362,9 @@ impl AgentsDomain {
     /// List held agent replies (the Pending Replies queue) in a group, newest first. Each
     /// draft carries `agentReplyDraftId`, `groupId`, `subgroupId`, `agentProfileId`,
     /// `conversationId`, `channel`, `endpointValue`, `contactPhoneNumber`, `inboundText`,
-    /// `draftText`, `sentText`, `reason`, `status`, `decidedBy`, `decidedAt`, `sentMessageId`,
-    /// `deliveredBy` (`"signalhouse"` or `"external"`; null until decided), `failureReason`
+    /// `draftText`, `sentText`, `reason` (`"review_mode"`, `"escalation"`, `"fallback"`,
+    /// `"guardrail"`, `"quiet_hours"`, `"reply_hours"` or `"autopilot"`), `status`, `decidedBy`,
+    /// `decidedAt`, `sentMessageId`, `deliveredBy` (`"signalhouse"` or `"external"`; null until decided), `failureReason`
     /// (`"delivery_unconfirmed"` or null), `claimId` (the current claim's id; null until
     /// claimed), `createdAt`, and `updatedAt`.
     ///
