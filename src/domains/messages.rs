@@ -994,6 +994,34 @@ impl MessagesDomain {
         filter_landlines_and_inactive_numbers: bool,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.send_sms_with_max_queue_seconds(
+            sender_phone_number,
+            recipient_phone_numbers,
+            message_body,
+            status_callback_url,
+            enable_shortlink,
+            filter_landlines_and_inactive_numbers,
+            None,
+            options,
+        )
+        .await
+    }
+
+    /// Like [`Self::send_sms_filtered`], with a queue time limit.
+    ///
+    /// `max_queue_seconds`: Longest time in seconds (60 to 86400) the message may wait in the queue; if still queued after that it is marked FAILED instead of sent. Default: no limit.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_sms_with_max_queue_seconds(
+        &self,
+        sender_phone_number: &str,
+        recipient_phone_numbers: &Value,
+        message_body: &str,
+        status_callback_url: Option<&str>,
+        enable_shortlink: bool,
+        filter_landlines_and_inactive_numbers: bool,
+        max_queue_seconds: Option<u32>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         HttpClient::require(&[
             ("senderPhoneNumber", Some(sender_phone_number)),
             ("messageBody", Some(message_body)),
@@ -1008,6 +1036,9 @@ impl MessagesDomain {
         });
         if filter_landlines_and_inactive_numbers {
             body["filterLandlinesAndInactiveNumbers"] = json!(true);
+        }
+        if let Some(seconds) = max_queue_seconds {
+            body["maxQueueSeconds"] = json!(seconds);
         }
         self.http
             .request_json("/message/sms", Method::POST, Some(&body), options)
@@ -1193,9 +1224,43 @@ impl MessagesDomain {
         images: Option<Vec<(Vec<u8>, String)>>,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.send_mms_with_max_queue_seconds(
+            sender_phone_number,
+            recipient_phone_numbers,
+            message_body,
+            media_urls,
+            status_callback_url,
+            enable_shortlink,
+            enable_compression,
+            filter_landlines_and_inactive_numbers,
+            None,
+            images,
+            options,
+        )
+        .await
+    }
+
+    /// Like [`Self::send_mms_filtered`], with a queue time limit.
+    ///
+    /// `max_queue_seconds`: Longest time in seconds (60 to 86400) the message may wait in the queue; if still queued after that it is marked FAILED instead of sent. Default: no limit.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_mms_with_max_queue_seconds(
+        &self,
+        sender_phone_number: &str,
+        recipient_phone_numbers: &[String],
+        message_body: &str,
+        media_urls: Option<&[String]>,
+        status_callback_url: Option<&str>,
+        enable_shortlink: bool,
+        enable_compression: bool,
+        filter_landlines_and_inactive_numbers: bool,
+        max_queue_seconds: Option<u32>,
+        images: Option<Vec<(Vec<u8>, String)>>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         HttpClient::require(&[("senderPhoneNumber", Some(sender_phone_number))])?;
 
-        let form = Self::build_message_form(
+        let mut form = Self::build_message_form(
             sender_phone_number,
             recipient_phone_numbers,
             message_body,
@@ -1206,6 +1271,9 @@ impl MessagesDomain {
             filter_landlines_and_inactive_numbers,
             images,
         );
+        if let Some(seconds) = max_queue_seconds {
+            form = form.text("maxQueueSeconds", seconds.to_string());
+        }
 
         self.http
             .request_multipart("/message/mms", Method::POST, form, options)
@@ -1291,9 +1359,43 @@ impl MessagesDomain {
         images: Option<Vec<(Vec<u8>, String)>>,
         options: Option<&RequestOptions>,
     ) -> Result<SignalHouseResponse, SignalHouseError> {
+        self.send_group_message_with_max_queue_seconds(
+            sender_phone_number,
+            recipient_phone_numbers,
+            message_body,
+            media_urls,
+            status_callback_url,
+            enable_shortlink,
+            enable_compression,
+            filter_landlines_and_inactive_numbers,
+            None,
+            images,
+            options,
+        )
+        .await
+    }
+
+    /// Like [`Self::send_group_message_filtered`], with a queue time limit.
+    ///
+    /// `max_queue_seconds`: Longest time in seconds (60 to 86400) the message may wait in the queue; if still queued after that it is marked FAILED instead of sent. Default: no limit.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_group_message_with_max_queue_seconds(
+        &self,
+        sender_phone_number: &str,
+        recipient_phone_numbers: &[String],
+        message_body: &str,
+        media_urls: Option<&[String]>,
+        status_callback_url: Option<&str>,
+        enable_shortlink: bool,
+        enable_compression: bool,
+        filter_landlines_and_inactive_numbers: bool,
+        max_queue_seconds: Option<u32>,
+        images: Option<Vec<(Vec<u8>, String)>>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
         HttpClient::require(&[("senderPhoneNumber", Some(sender_phone_number))])?;
 
-        let form = Self::build_message_form(
+        let mut form = Self::build_message_form(
             sender_phone_number,
             recipient_phone_numbers,
             message_body,
@@ -1304,6 +1406,9 @@ impl MessagesDomain {
             filter_landlines_and_inactive_numbers,
             images,
         );
+        if let Some(seconds) = max_queue_seconds {
+            form = form.text("maxQueueSeconds", seconds.to_string());
+        }
 
         self.http
             .request_multipart("/message/groupMessage", Method::POST, form, options)
