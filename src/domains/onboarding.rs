@@ -86,6 +86,61 @@ impl OnboardingDomain {
             .await
     }
 
+    /// Set the carrier connection (`infobip` or `sinch`) for a group's new numbers and campaigns. Staff-only.
+    /// Existing numbers and campaigns stay where they are.
+    ///
+    /// **PUT** `/group/onboarding/:groupId/default-dca`
+    ///
+    /// Requires the `admin` crate feature.
+    #[cfg(feature = "admin")]
+    pub async fn set_default_dca(
+        &self,
+        group_id: &str,
+        default_dca: &str,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        HttpClient::require(&[
+            ("groupId", Some(group_id)),
+            ("defaultDca", Some(default_dca)),
+        ])?;
+        let safe = urlencoding::encode(group_id);
+        let body = json!({ "defaultDca": default_dca });
+        self.http
+            .request_json(
+                &format!("/group/onboarding/{}/default-dca", safe),
+                Method::PUT,
+                Some(&body),
+                options,
+            )
+            .await
+    }
+
+    /// Set or clear a group's account owner and customer success manager. Staff-only. `account_team` holds
+    /// `accountOwnerUserId`, `crmUserId` or both: the ID of an active staff user, or null to clear it. A key left out
+    /// keeps its value.
+    ///
+    /// **PUT** `/group/onboarding/:groupId/account-team`
+    ///
+    /// Requires the `admin` crate feature.
+    #[cfg(feature = "admin")]
+    pub async fn set_account_team(
+        &self,
+        group_id: &str,
+        account_team: &serde_json::Value,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        HttpClient::require(&[("groupId", Some(group_id))])?;
+        let safe = urlencoding::encode(group_id);
+        self.http
+            .request_json(
+                &format!("/group/onboarding/{}/account-team", safe),
+                Method::PUT,
+                Some(account_team),
+                options,
+            )
+            .await
+    }
+
     /// Add an internal comment/note to a group's admin Pricing editor. Staff-only.
     ///
     /// **POST** `/group/onboarding/:groupId/pricing-comments`

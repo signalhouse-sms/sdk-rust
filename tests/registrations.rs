@@ -956,6 +956,35 @@ async fn staff_set_toll_free_provider_contract() {
         .is_err());
 }
 
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn staff_set_default_dca_contract() {
+    let (client, request) = capture_server();
+    client
+        .onboarding
+        .set_default_dca("G 1", "sinch", None)
+        .await
+        .unwrap();
+    let wire = request.join().unwrap();
+    assert!(wire.starts_with("PUT /group/onboarding/G%201/default-dca "));
+    assert_eq!(body(&wire), serde_json::json!({"defaultDca": "sinch"}));
+}
+
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn staff_set_account_team_contract() {
+    let (client, request) = capture_server();
+    let team = serde_json::json!({"crmUserId": null});
+    client
+        .onboarding
+        .set_account_team("G 1", &team, None)
+        .await
+        .unwrap();
+    let wire = request.join().unwrap();
+    assert!(wire.starts_with("PUT /group/onboarding/G%201/account-team "));
+    assert_eq!(body(&wire), team);
+}
+
 #[tokio::test]
 async fn toll_free_requirements_read_contract() {
     let (client, request) = capture_server();

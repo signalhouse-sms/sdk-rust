@@ -57,6 +57,7 @@ impl GroupsDomain {
     }
 
     /// Update a group. `group_data` may include optional CNP fields: `cspId` and `defaultCnpSubgroupId` (string or null).
+    /// Staff only: `enableAutoStartStopHelpResponse` (bool); false stops the group's automatic STOP, START and HELP replies, and is refused unless the group has a signed Opt-Out Handling Attestation.
     ///
     /// **PUT** `/group/:id`
     pub async fn update_group(
