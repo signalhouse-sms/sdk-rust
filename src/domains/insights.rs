@@ -75,6 +75,33 @@ pub struct GetReplyInsightsParams<'a> {
     pub region: Option<&'a str>,
 }
 
+/// Parameters for [`InsightsDomain::get_voice_insights`].
+#[derive(Debug, Default)]
+pub struct GetVoiceInsightsParams<'a> {
+    /// The Group ID.
+    pub group_id: Option<&'a str>,
+    /// Start of the period (ISO-8601 date or timestamp). Required by the API. A timestamp is used as
+    /// sent; a date names its whole UTC day.
+    pub start_date: Option<&'a str>,
+    /// End of the period, inclusive (ISO-8601 date or timestamp). Required by the API.
+    pub end_date: Option<&'a str>,
+    /// Start of the period to compare with. Send it with `previous_end_date`, or neither. `None`:
+    /// the same length of time just before `start_date`.
+    pub previous_start_date: Option<&'a str>,
+    /// End of the period to compare with, inclusive; before `start_date`.
+    pub previous_end_date: Option<&'a str>,
+    /// Only `"INBOUND"` or `"OUTBOUND"` calls. `None`: both.
+    pub direction: Option<&'a str>,
+    /// Filter by call source, a comma-separated list like `"AI_VOICE,WEBRTC"`.
+    pub call_source: Option<&'a str>,
+    /// Filter by subgroup.
+    pub subgroup_id: Option<&'a str>,
+    /// Filter by phone number: matches part of either side of the call.
+    pub number: Option<&'a str>,
+    /// Filter by carrier.
+    pub carrier: Option<&'a str>,
+}
+
 impl InsightsDomain {
     pub(crate) fn new(http: Arc<HttpClient>) -> Self {
         Self { http }
@@ -177,6 +204,47 @@ impl InsightsDomain {
         self.http
             .request_json(
                 &format!("/insights/message{}", qs),
+                Method::GET,
+                None,
+                options,
+            )
+            .await
+    }
+
+    /// Get what needs attention on a group's calls in a period, against the period before it:
+    /// alerts, worst first, and a short AI summary of them. `status` is `ready`, `collecting` while
+    /// the period has fewer than `minCalls` calls, and `disabled` when voice insights are off for the
+    /// group.
+    ///
+    /// **Roles:** api, admin, developer, billing, user.
+    ///
+    /// **GET** `/insights/voice`
+    pub async fn get_voice_insights(
+        &self,
+        params: GetVoiceInsightsParams<'_>,
+        options: Option<&RequestOptions>,
+    ) -> Result<SignalHouseResponse, SignalHouseError> {
+        let qs = HttpClient::get_query_string(&[
+            ("groupId", params.group_id.map(String::from)),
+            ("startDate", params.start_date.map(String::from)),
+            ("endDate", params.end_date.map(String::from)),
+            (
+                "previousStartDate",
+                params.previous_start_date.map(String::from),
+            ),
+            (
+                "previousEndDate",
+                params.previous_end_date.map(String::from),
+            ),
+            ("direction", params.direction.map(String::from)),
+            ("callSource", params.call_source.map(String::from)),
+            ("subgroupId", params.subgroup_id.map(String::from)),
+            ("number", params.number.map(String::from)),
+            ("carrier", params.carrier.map(String::from)),
+        ]);
+        self.http
+            .request_json(
+                &format!("/insights/voice{}", qs),
                 Method::GET,
                 None,
                 options,

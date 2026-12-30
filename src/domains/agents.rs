@@ -562,6 +562,7 @@ pub struct UpdateAgentToolData {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub webhook_url: Option<String>,
     /// `{ "headers"?: { name: value }, "signingSecret"?: string }`; other shapes are rejected (400).
+    /// `None` leaves the stored credentials unchanged; `Some(serde_json::Value::Null)` removes them.
     /// See [`CreateAgentToolData::webhook_auth`] for the header constraints and signing scheme.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub webhook_auth: Option<serde_json::Value>,
@@ -1863,6 +1864,12 @@ impl AgentsDomain {
     }
 
     /// Update an agent tool. The tool's scope is immutable (see [`UpdateAgentToolData`]).
+    ///
+    /// Moving `webhook_url` to a different origin (scheme, host or port) while the tool has stored
+    /// credentials also requires `webhook_auth` in the same request, otherwise 400: send the
+    /// credentials for the new endpoint, or `Some(Value::Null)` to remove the stored ones. Answers
+    /// 409 if the tool's `webhookUrl` or `webhookAuth` changed while the request ran: read the tool
+    /// and retry.
     ///
     /// **Roles:** api, admin, developer.
     ///

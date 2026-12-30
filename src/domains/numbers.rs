@@ -649,6 +649,7 @@ impl NumbersDomain {
     }
 
     /// Submit a port-in request for one or more phone numbers from another provider.
+    /// Answers 400 if `subGroupId` is sent and is not a subgroup of the request's `groupId`.
     ///
     /// **POST** `/number/portin`
     pub async fn port_in_phone_number(

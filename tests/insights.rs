@@ -1,6 +1,8 @@
 //! Request-contract coverage for the insights namespace.
 //! Run from sdks/rust: `cargo test --test insights`.
-use signalhouse_sms::domains::insights::{GetInsightReportParams, GetReplyInsightsParams};
+use signalhouse_sms::domains::insights::{
+    GetInsightReportParams, GetReplyInsightsParams, GetVoiceInsightsParams,
+};
 use signalhouse_sms::{
     RequestOptions, SignalHouseClient, SignalHouseConfig, SignalHouseError, SignalHouseResponse,
 };
@@ -195,4 +197,29 @@ async fn get_message_insight_sends_id_and_needs_it() {
             .await,
         "id"
     ));
+}
+
+#[tokio::test]
+async fn get_voice_insights_sends_its_periods_and_filters() {
+    let wire = capture!(client => client.insights.get_voice_insights(
+        GetVoiceInsightsParams {
+            group_id: Some("G0000001"),
+            start_date: Some("2026-12-08"),
+            end_date: Some("2026-12-14"),
+            previous_start_date: Some("2026-12-01"),
+            previous_end_date: Some("2026-12-07"),
+            direction: Some("OUTBOUND"),
+            call_source: Some("AI_VOICE"),
+            subgroup_id: Some("S0000001"),
+            number: Some("+15555550100"),
+            carrier: Some("AT&T Wireless"),
+        },
+        None
+    ));
+    assert_eq!(
+        request_line(&wire),
+        "GET /insights/voice?groupId=G0000001&startDate=2026-12-08&endDate=2026-12-14&previousStartDate=2026-12-01\
+         &previousEndDate=2026-12-07&direction=OUTBOUND&callSource=AI_VOICE&subgroupId=S0000001\
+         &number=%2B15555550100&carrier=AT%26T%20Wireless"
+    );
 }

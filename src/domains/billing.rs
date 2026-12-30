@@ -191,7 +191,8 @@ impl BillingDomain {
             .await
     }
 
-    /// Update wallet settings for a group.
+    /// Update wallet settings for a group. A payment method sent must already be attached to the
+    /// group's billing customer (see [`Self::add_payment_method`]), otherwise 400.
     ///
     /// **PUT** `/billing/wallet/:groupId`
     pub async fn update_wallet(
@@ -232,7 +233,8 @@ impl BillingDomain {
             .await
     }
 
-    /// Add funds to a group's wallet.
+    /// Add funds to a group's wallet. A `payment_method_id` must already be attached to the group's
+    /// billing customer (see [`Self::add_payment_method`]), otherwise 400.
     ///
     /// **POST** `/billing/wallet/addfunds/:groupId`
     pub async fn add_funds(
